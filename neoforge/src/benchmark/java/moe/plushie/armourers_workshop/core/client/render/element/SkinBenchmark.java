@@ -43,10 +43,13 @@ import org.joml.Vector4f;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadMXBean;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -59,21 +62,26 @@ import java.util.concurrent.TimeUnit;
 public final class SkinBenchmark {
     private static final String WORLD = "AW-Benchmark-26.2";
     private static boolean started;
-    private static final int WIDTH = 1280, HEIGHT = 720, WARMUP = 90;
-    private static final int FRAMES = Integer.getInteger("aw.frames", 300);
+    private static final int WIDTH = 1280, HEIGHT = 720;
+    private static final int WARMUP = Integer.parseInt(System.getProperty("aw.warmup", "90"));
+    private static final int TARGET = Integer.parseInt(System.getProperty("aw.target", "0"));
+    private static final int FRAMES = Integer.parseInt(System.getProperty("aw.frames", "300"));
     private static final int[] TARGETS = {100_000, 250_000, 500_000, 1_000_000};
     private static final List<CompletableFuture<Model>> models = new ArrayList<>();
     private static final ArrayDeque<Scene> scenes = new ArrayDeque<>();
     private static final ArrayDeque<Sample> pending = new ArrayDeque<>();
     private static final StringBuilder rows = new StringBuilder(
-            "scene,target,phase,instances,vertices,draws,passes,requests,misses,pending,vertex_bytes,index_bytes,uniform_bytes,cpu_ns,gpu_ns,frame_ns,interval_ns,vram,gtt,evicted\n");
+            "scene,target,phase,instances,vertices,draws,passes,requests,misses,pending,vertex_bytes,index_bytes,uniform_bytes,cpu_ns,gpu_ns,frame_ns,interval_ns,vram,gtt,evicted," +
+            "frame_start_ns,thread_cpu_ns,submit_ns,prepare_ns,execute_ns\n");
     private static final ScheduledExecutorService sampler =
             Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().daemon().factory());
     private static volatile DrmMemory memory = new DrmMemory(-1, -1, -1);
     private static TextureTarget target;
     private static ProjectionMatrixBuffer projection;
     private static GpuQueryPool queries;
-    private static long start, last, interval;
+    private static final ThreadMXBean THREADS = ManagementFactory.getThreadMXBean();
+    private static long start;
+    private static Timing previous;
     private static int sequence, calibration, stage, cold;
     private static Scene scene;
     private static boolean finished;
@@ -112,14 +120,22 @@ public final class SkinBenchmark {
     }
 
     private record Scene(String name, int budget, List<Model> items, int vertices) {}
-    private record Sample(Scene scene, int slot, String phase, SkinFrameStats stats, long cpu, long frame,
-                          long interval, DrmMemory memory) {}
+    private record Sample(Scene scene, int slot, String phase, SkinFrameStats stats, Timing timing, DrmMemory memory) {}
+
+    private static final class Timing {
+        final long frameStart = start;
+        long begin, submitted, prepared, end, interval, threadCpu;
+    }
 
     @SubscribeEvent
     public static void begin(RenderFrameEvent.Pre event) {
         long now = System.nanoTime();
-        interval = now - last;
-        start = last = now;
+        // This interval belongs to the frame that just finished, including its presentation.
+        if (previous != null) {
+            previous.interval = now - previous.frameStart;
+            previous = null;
+        }
+        start = now;
     }
 
     @SubscribeEvent
@@ -152,7 +168,7 @@ public final class SkinBenchmark {
         collect();
         if (calibration < models.size()) {
             var item = models.get(calibration).join();
-            var stats = render(mc, List.of(item), -1);
+            var stats = render(mc, List.of(item), -1, new Timing());
             if (++cold > 600) throw new AssertionError("Mesh did not load " + item.name);
             if (stats.pending == 0 && stats.vertices > 0 && stats.vertexBytes == 0) {
                 item.vertices = stats.vertices;
@@ -174,15 +190,19 @@ public final class SkinBenchmark {
         }
         if (pending.size() == queries.size() / 2) throw new AssertionError("GPU query backlog");
         int slot = (sequence++ * 2) % queries.size();
-        long before = System.nanoTime();
-        var stats = render(mc, scene.items, slot);
-        long after = System.nanoTime();
+        var timing = new Timing();
+        long cpuStart = THREADS.isCurrentThreadCpuTimeSupported() ? THREADS.getCurrentThreadCpuTime() : -1;
+        timing.begin = System.nanoTime();
+        var stats = render(mc, scene.items, slot, timing);
+        timing.end = System.nanoTime();
+        timing.threadCpu = cpuStart < 0 ? -1 : THREADS.getCurrentThreadCpuTime() - cpuStart;
+        previous = timing;
         boolean complete = stats.pending == 0 && stats.vertices == scene.vertices && stats.vertexBytes == 0 && stats.misses == 0;
         if (!complete && (stage > 0 || ++cold > 300)) {
             throw new AssertionError("Mesh cache not stable: " + scene.name + " vertices=" + stats.vertices);
         }
         String phase = !complete ? "cold" : stage < WARMUP ? "warm" : "measure";
-        pending.add(new Sample(scene, slot, phase, stats, after - before, after - start, interval, memory));
+        pending.add(new Sample(scene, slot, phase, stats, timing, memory));
         if (complete && ++stage == 10 && !scene.items.isEmpty()) {
             var path = Path.of(scene.name + "-" + scene.budget + ".png");
             Screenshot.takeScreenshot(target, image -> {
@@ -200,6 +220,10 @@ public final class SkinBenchmark {
         var device = RenderSystem.getDevice();
         var info = device.getDeviceInfo();
         if (!info.backendName().equalsIgnoreCase("Vulkan") || FRAMES <= 0) throw new IllegalStateException("Requires Vulkan and frames > 0");
+        if (WARMUP < 10) throw new IllegalArgumentException("benchWarmup must include the screenshot at frame 10");
+        if (TARGET != 0 && Arrays.stream(TARGETS).noneMatch(value -> value == TARGET)) {
+            throw new IllegalArgumentException("Unknown benchTarget " + TARGET);
+        }
         mc.options.enableVsync().set(false);
         mc.options.framerateLimit().set(260);
         target = new TextureTarget("AW benchmark", WIDTH, HEIGHT, true, GpuFormat.RGBA8_UNORM);
@@ -238,6 +262,7 @@ public final class SkinBenchmark {
         }
         groups.forEach((name, files) -> {
             for (int budget : TARGETS) {
+                if (TARGET != 0 && budget != TARGET) continue;
                 int count = 0;
                 var items = new ArrayList<Model>();
                 while (count < budget) {
@@ -250,7 +275,7 @@ public final class SkinBenchmark {
         });
     }
 
-    private static SkinFrameStats render(Minecraft mc, List<Model> items, int slot) {
+    private static SkinFrameStats render(Minecraft mc, List<Model> items, int slot, Timing timing) {
         var stats = new SkinFrameStats();
         var encoder = RenderSystem.getDevice().createCommandEncoder();
         var color = RenderSystem.outputColorTextureOverride;
@@ -270,8 +295,10 @@ public final class SkinBenchmark {
             int columns = Math.max(1, (int) Math.ceil(Math.sqrt(items.size() * (double) WIDTH / HEIGHT)));
             int rowCount = Math.ceilDiv(items.size(), columns);
             for (int i = 0; i < items.size(); i++) items.get(i).submit(storage, i, columns, rowCount);
+            timing.submitted = System.nanoTime();
             if (slot >= 0) encoder.writeTimestamp(queries, slot);
             try (var prepared = mc.gameRenderer.featureRenderDispatcher().prepareFrame(storage)) {
+                timing.prepared = System.nanoTime();
                 prepared.executeSolid();
                 prepared.executeTranslucent();
             }
@@ -297,13 +324,18 @@ public final class SkinBenchmark {
             var test = sample.scene;
             var s = sample.stats;
             var m = sample.memory;
+            var t = sample.timing;
+            if (t.interval < t.end - t.frameStart) throw new AssertionError("Frame interval ended before render");
             rows.append(test.name).append(',').append(test.budget).append(',').append(sample.phase)
                     .append(',').append(test.items.size()).append(',').append(s.vertices).append(',').append(s.draws)
                     .append(',').append(s.passes).append(',').append(s.requests).append(',').append(s.misses)
                     .append(',').append(s.pending).append(',').append(s.vertexBytes).append(',').append(s.indexBytes)
-                    .append(',').append(s.uniformBytes).append(',').append(sample.cpu).append(',').append(gpu)
-                    .append(',').append(sample.frame).append(',').append(sample.interval).append(',').append(m.vram())
-                    .append(',').append(m.gtt()).append(',').append(m.evicted()).append('\n');
+                    .append(',').append(s.uniformBytes).append(',').append(t.end - t.begin).append(',').append(gpu)
+                    .append(',').append(t.end - t.frameStart).append(',').append(t.interval).append(',').append(m.vram())
+                    .append(',').append(m.gtt()).append(',').append(m.evicted())
+                    .append(',').append(t.frameStart).append(',').append(t.threadCpu)
+                    .append(',').append(t.submitted - t.begin).append(',').append(t.prepared - t.submitted)
+                    .append(',').append(t.end - t.prepared).append('\n');
         }
     }
 

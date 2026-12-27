@@ -52,6 +52,8 @@ neoForge {
                 gameDirectory = layout.projectDirectory.dir('benchmark-run')
                 systemProperty 'aw.skinBenchmark', file(providers.gradleProperty('skinBenchmark').get()).absolutePath
                 systemProperty 'aw.frames', providers.gradleProperty('benchFrames').getOrElse('300')
+                systemProperty 'aw.warmup', providers.gradleProperty('benchWarmup').getOrElse('90')
+                systemProperty 'aw.target', providers.gradleProperty('benchTarget').getOrElse('0')
                 jvmArguments.addAll('-Xmx1536m', '-XX:ActiveProcessorCount=6')
             }
             if (smokeTest) gameDirectory = layout.buildDirectory.dir('smoke-run')
