@@ -21,6 +21,10 @@ import java.util.List;
 public interface AbstractTextGuiElementImpl {
 
     default void renderText(Collection<FormattedCharSequence> lines, float tx, float ty, int textColor, boolean shadow, Font font, IPoseStack poseStack, IBufferSource bufferSource) {
+        //#if MC >= 260200
+        //# var source = (AbstractBufferSource) bufferSource;
+        //# source.submitText(font, AbstractPoseStack.unwrap(poseStack), lines, tx, ty, textColor, shadow);
+        //#else
         var pose = AbstractPoseStack.unwrap(poseStack).last();
         var bufferSource1 = AbstractBufferSource.unwrap(bufferSource);
         for (var line : lines) {
@@ -28,6 +32,7 @@ public interface AbstractTextGuiElementImpl {
             font.drawInBatch(line, tx, ty, textColor, shadow, pose.pose(), bufferSource1, Font.DisplayMode.NORMAL, 0, 0xf000f0);
             ty += 10;
         }
+        //#endif
     }
 
     default void renderTextTooltip(List<FormattedCharSequence> lines, float mouseX, float mouseY, Font font, CGGraphicsContext context) {

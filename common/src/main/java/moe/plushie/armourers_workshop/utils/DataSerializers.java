@@ -8,6 +8,7 @@ import moe.plushie.armourers_workshop.api.common.IMenuSerializer;
 import moe.plushie.armourers_workshop.api.common.IPlayerDataSerializer;
 import moe.plushie.armourers_workshop.api.core.IDataCodec;
 import moe.plushie.armourers_workshop.api.network.IFriendlyByteBuf;
+import moe.plushie.armourers_workshop.compat.core.AbstractVanillaTypes;
 import moe.plushie.armourers_workshop.compat.core.data.AbstractEntityDataSerializer;
 import moe.plushie.armourers_workshop.core.capability.SkinWardrobe;
 import moe.plushie.armourers_workshop.core.data.EntityCollisionShape;
@@ -32,7 +33,6 @@ import net.minecraft.network.syncher.EntityDataSerializer;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -337,7 +337,7 @@ public class DataSerializers {
     }
 
     public static void dropItemStack(Level level, double x, double y, double z, ItemStack itemStack) {
-        double d0 = EntityType.ITEM.getWidth();
+        double d0 = AbstractVanillaTypes.item().getWidth();
         double d1 = 1.0 - d0;
         double d2 = d0 / 2.0;
         double d3 = Math.floor(x) + RANDOM.nextDouble() * d1 + d2;

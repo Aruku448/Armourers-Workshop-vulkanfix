@@ -1,0 +1,35 @@
+modLoader="javafml"
+loaderVersion="[2,)"
+license="CC-BY-NC-SA-3.0"
+issueTrackerURL="https://github.com/Armourers-Workshop/Armourers-Workshop/issues"
+
+[[mods]]
+modId="armourers_workshop"
+version="${version}"
+displayName="Armourer's Workshop"
+authors="RiskyKen, SAGESSE"
+iconFile="icon.png"
+description="Minecraft armour customization mod."
+
+[[dependencies.armourers_workshop]]
+modId="neoforge"
+type="required"
+versionRange="[26.2.0.84,26.3)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.armourers_workshop]]
+modId="minecraft"
+type="required"
+versionRange="[26.2,26.3)"
+ordering="NONE"
+side="BOTH"
+
+[[mixins]]
+config="armourersworkshop-mixins.json"
+[[mixins]]
+config="armourersworkshop-compat-mixins.json"
+[[mixins]]
+config="armourersworkshop-forge-mixins.json"
+[[mixins]]
+config="armourersworkshop-compat-forge-mixins.json"

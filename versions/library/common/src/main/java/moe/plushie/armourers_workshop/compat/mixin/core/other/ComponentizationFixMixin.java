@@ -7,6 +7,9 @@ import moe.plushie.armourers_workshop.api.annotation.Available;
 import moe.plushie.armourers_workshop.compat.core.data.AbstractDataComponentization;
 import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.util.datafix.fixes.PlayerHeadBlockProfileFix;
+//#if MC >= 260200
+//# import net.minecraft.util.filefix.FileFixerUpper;
+//#endif
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -60,7 +63,11 @@ public class ComponentizationFixMixin {
     public static abstract class EntityFixer {
 
         @Redirect(method = "addFixers", at = @At(value = "NEW", target = "(Lcom/mojang/datafixers/schemas/Schema;)Lnet/minecraft/util/datafix/fixes/PlayerHeadBlockProfileFix;"))
+        //#if MC >= 260200
+        //# private static PlayerHeadBlockProfileFix aw$fixEntity(Schema schema, DataFixerBuilder builder, FileFixerUpper.Builder fileFixer) {
+        //#else
         private static PlayerHeadBlockProfileFix aw$fixEntity(Schema schema, DataFixerBuilder builder) {
+        //#endif
             AbstractDataComponentization.init(builder, schema);
             return new PlayerHeadBlockProfileFix(schema);
         }

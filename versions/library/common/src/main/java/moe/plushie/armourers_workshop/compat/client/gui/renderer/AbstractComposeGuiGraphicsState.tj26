@@ -6,6 +6,9 @@ import moe.plushie.armourers_workshop.api.annotation.Available;
 import moe.plushie.armourers_workshop.api.annotation.Dist;
 import moe.plushie.armourers_workshop.api.annotation.OnlyIn;
 import moe.plushie.armourers_workshop.core.client.gui.element.ClipGuiElement;
+//#if MC >= 260200
+//# import moe.plushie.armourers_workshop.core.client.gui.element.StateGuiElement;
+//#endif
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.renderer.state.gui.pip.PictureInPictureRenderState;
 import org.apache.commons.lang3.tuple.Pair;
@@ -21,6 +24,7 @@ public class AbstractComposeGuiGraphicsState implements PictureInPictureRenderSt
 
     private final String name;
     private final ScreenRectangle bounds;
+    private final ScreenRectangle scissor;
 
     private final ArrayList<Pair<CGGraphicsState.Snapshot, CGGraphicsElement>> entries = new ArrayList<>();
 
@@ -34,6 +38,10 @@ public class AbstractComposeGuiGraphicsState implements PictureInPictureRenderSt
     private final Matrix3x2f pose;
 
     public AbstractComposeGuiGraphicsState(String name, Matrix3x2f pose, int x, int y, int width, int height, float scale, int zIndex) {
+        this(name, pose, x, y, width, height, scale, zIndex, null);
+    }
+
+    AbstractComposeGuiGraphicsState(String name, Matrix3x2f pose, int x, int y, int width, int height, float scale, int zIndex, @Nullable ScreenRectangle scissor) {
         this.name = name;
         this.x = x;
         this.y = y;
@@ -41,11 +49,27 @@ public class AbstractComposeGuiGraphicsState implements PictureInPictureRenderSt
         this.width = width;
         this.height = height;
         this.scale = scale;
+        //#if MC >= 260200
+        //# this.pose = new Matrix3x2f(pose);
+        //# this.scissor = scissor;
+        //# // Vanilla assigns a GUI layer from the visible bounds. Toasts, for example, are translated
+        //# // relative to the origin and must intersect the item icons drawn on top of them.
+        //# var transformed = new ScreenRectangle(x, y, width, height).transformMaxBounds(this.pose);
+        //# this.bounds = scissor == null ? transformed : scissor.intersection(transformed);
+        //#else
         this.pose = pose;
+        this.scissor = scissor;
         this.bounds = new ScreenRectangle(x, y, width, height);
+        //#endif
     }
 
     public void submit(CGGraphicsElement element, CGGraphicsState.Snapshot snapshot) {
+        //#if MC >= 260200
+        //# var previous = entries.isEmpty() ? null : entries.getLast().getRight();
+        //# if (element instanceof StateGuiElement.Flush && (previous == null || previous instanceof ClipGuiElement || previous instanceof StateGuiElement.Flush)) {
+            //# return;
+        //# }
+        //#endif
         // when the end clip layer, we need check the render content element exists.
         if (element instanceof ClipGuiElement.EndClipLayer) {
             if (entries.isEmpty()) {
@@ -98,7 +122,7 @@ public class AbstractComposeGuiGraphicsState implements PictureInPictureRenderSt
     @Nullable
     @Override
     public ScreenRectangle scissorArea() {
-        return null;
+        return scissor;
     }
 
     @Nullable

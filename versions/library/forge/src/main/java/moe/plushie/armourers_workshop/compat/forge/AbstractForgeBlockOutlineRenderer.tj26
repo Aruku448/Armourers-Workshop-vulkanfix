@@ -10,7 +10,11 @@ import moe.plushie.armourers_workshop.api.core.math.IPoseStack;
 import moe.plushie.armourers_workshop.compat.client.math.AbstractPoseStack;
 import moe.plushie.armourers_workshop.compat.client.renderer.graphics.AbstractGraphicsRenderer;
 import moe.plushie.armourers_workshop.core.math.OpenPoseStack;
+//#if MC >= 260200
+//# import net.minecraft.client.renderer.SubmitNodeCollector;
+//#else
 import net.minecraft.client.renderer.MultiBufferSource;
+//#endif
 import net.minecraft.client.renderer.state.level.BlockOutlineRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.neoforged.neoforge.client.CustomBlockOutlineRenderer;
@@ -39,6 +43,13 @@ public class AbstractForgeBlockOutlineRenderer implements CustomBlockOutlineRend
     }
 
     @Override
+    //#if MC >= 260200
+    //# public boolean render(BlockOutlineRenderState renderState, SubmitNodeCollector collector, PoseStack poseStack, LevelRenderState levelRenderState) {
+        //# if (entries.isEmpty()) {
+            //# return false;
+        //# }
+        //# var context = AbstractGraphicsRenderer.wrap(poseStack, collector, levelRenderState.cameraRenderState);
+    //#else
     public boolean render(BlockOutlineRenderState renderState, MultiBufferSource.BufferSource bufferSource, PoseStack poseStack, boolean bl, LevelRenderState levelRenderState) {
         // ignore when entries is empty.
         if (entries.isEmpty() || bl) {
@@ -46,11 +57,21 @@ public class AbstractForgeBlockOutlineRenderer implements CustomBlockOutlineRend
         }
         // submit all element into game graphics.
         var context = AbstractGraphicsRenderer.wrap(poseStack);
+    //#endif
         for (var entry : entries) {
             context.saveGraphicsState();
+            //#if MC >= 260200
+            //# try {
+                //# context.concatenateCTM(entry.pose);
+                //# context.draw(entry.element);
+            //# } finally {
+                //# context.restoreGraphicsState();
+            //# }
+            //#else
             context.concatenateCTM(entry.pose);
             context.draw(entry.element);
             context.restoreGraphicsState();
+            //#endif
         }
         return false;
     }

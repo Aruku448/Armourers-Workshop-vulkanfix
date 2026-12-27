@@ -76,6 +76,11 @@ public class AbstractGuiGraphicsRenderer implements CGGraphicsRenderer {
         }
         // after the draw layer, we need to attach some operations.
         if (element instanceof StateGuiElement.ComposeLayer.End composeLayer) {
+            //#if MC >= 260200
+            //# if (composeLayer.name().equals("main") && pipelines.isEmpty() && !offscreenEntries.isEmpty()) {
+                //# addPipeline("default", 0);
+            //# }
+            //#endif
             // submit all changes before end layer to ensure that all elements are flushed.
             submitAllChanges();
             switch (composeLayer.name()) {
@@ -100,17 +105,27 @@ public class AbstractGuiGraphicsRenderer implements CGGraphicsRenderer {
         var frozenEntries = new ArrayList<>(lazyEntries);
         lazyEntries.clear();
         var tesselator = AbstractBufferSource.tesselator();
-        for (var entry : frozenEntries) {
-            state.apply(entry.snapshot);
-            entry.element.render(state.ctm(), tesselator);
+        // Vanilla item and tooltip calls submit to the extractor here. Adding them later
+        // during PiP rendering would mutate a GUI state that is already being traversed.
+        try {
+            for (var entry : frozenEntries) {
+                state.apply(entry.snapshot);
+                entry.element.render(state.ctm(), tesselator);
+            }
+            tesselator.endBatch();
+        } finally {
+            state.apply(frozenState);
         }
-        tesselator.endBatch();
-        state.apply(frozenState);
     }
 
     private void addPipeline(String name, int zIndex) {
+        //#if MC >= 260200
+        //# var pipeline = new AbstractComposeGuiGraphicsState(name, graphics.pose(), 0, 0, width, height, 1.0f, zIndex, graphics.peekScissorStack());
+        //# graphics.submitPictureInPictureRenderState(pipeline);
+        //#else
         var pipeline = new AbstractComposeGuiGraphicsState(name, new Matrix3x2f(graphics.pose()), 0, 0, width, height, 1.0f, zIndex);
         graphics.guiRenderState.addPicturesInPictureState(pipeline);
+        //#endif
         pipelines.add(pipeline);
     }
 
@@ -119,10 +134,12 @@ public class AbstractGuiGraphicsRenderer implements CGGraphicsRenderer {
     }
 
     private void endBatch() {
+        //#if MC < 260200
         // add a default layer when the content is missing.
         if (pipelines.isEmpty()) {
             addPipeline("default", 0);
         }
+        //#endif
         // submit entry into layer.
         for (var entry : offscreenEntries) {
             // the clip element must apply into all pipelines.

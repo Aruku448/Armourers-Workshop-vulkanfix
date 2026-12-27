@@ -32,7 +32,7 @@ public class AbstractBlockImpl extends AbstractBlockImplA {
     }
 
     public final BlockState updateShape(BlockState blockState, Direction direction, BlockState blockState2, LevelAccessor levelAccessor, BlockPos blockPos, BlockPos blockPos2) {
-        // TODO: NO IMPL - 26.1
+        // The shared compatibility hook has no scheduled-tick context.
         return blockState;
     }
 
@@ -62,13 +62,20 @@ public class AbstractBlockImpl extends AbstractBlockImplA {
 
     @Override
     protected void onRemove(BlockState blockState, Level level, BlockPos blockPos, BlockState blockState2, boolean bl, Object context) {
-        // TODO: NO IMPL 26.1
-        //super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+        // Subclasses implement their removal logic here.
     }
 
     @Override
     protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        //#if MC >= 260200
+        //# // Do not run the block entity callback twice or look up the replacement entity as the old one.
+        //# if (!state.hasBlockEntity()) {
+            //# onRemove(state, level, pos, level.getBlockState(pos), movedByPiston, null);
+        //# }
+        //# super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+        //#else
         onRemove(state, level, pos, null, false, null);
+        //#endif
     }
 
     @Override
@@ -83,12 +90,14 @@ public class AbstractBlockImpl extends AbstractBlockImplA {
 
     @Override
     protected void entityInside(BlockState blockState, Level level, BlockPos blockPos, Entity entity, Object context) {
-        // TODO: NO IMPL 26.1
-        // super.entityInside(blockState, level, blockPos, entity, InsideBlockEffectApplier.NOOP, false);
+        // Vanilla BlockBehaviour has no default inside effect.
     }
 
     @Override
     protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity, InsideBlockEffectApplier effectApplier, boolean isPrecise) {
+        //#if MC >= 260200
+        //# super.entityInside(state, level, pos, entity, effectApplier, isPrecise);
+        //#endif
         entityInside(state, level, pos, entity, null);
     }
 

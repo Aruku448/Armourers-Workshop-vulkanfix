@@ -11,8 +11,16 @@ public class AbstractForgeWorkQueue {
 
     public static BlockableEventLoop<?> get(LogicalSide side) {
         return switch (side) {
-            case CLIENT -> Minecraft.getInstance();
+            case CLIENT -> Client.queue();
             case SERVER -> EnvironmentManager.getServer();
         };
+    }
+
+    // Verifying the Minecraft-to-BlockableEventLoop conversion loads the client class.
+    // Keep that conversion out of the class used to send packets on dedicated servers.
+    private static class Client {
+        static BlockableEventLoop<?> queue() {
+            return Minecraft.getInstance();
+        }
     }
 }

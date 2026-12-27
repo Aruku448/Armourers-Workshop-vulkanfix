@@ -6,6 +6,9 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 
+//#if MC >= 260200
+//# import java.util.function.Predicate;
+//#endif
 import java.util.function.ToIntFunction;
 
 @SuppressWarnings("unused")
@@ -45,7 +48,11 @@ public interface IBlockBuilder<T extends Block> extends IRegistryBuilder<T> {
 
     IBlockBuilder<T> isViewBlocking(BlockBehaviour.StatePredicate statePredicate);
 
+    //#if MC >= 260200
+    //# IBlockBuilder<T> emissiveRendering(Predicate<BlockState> statePredicate);
+    //#else
     IBlockBuilder<T> emissiveRendering(BlockBehaviour.StatePredicate statePredicate);
+    //#endif
 
     IBlockBuilder<T> requiresCorrectToolForDrops();
 

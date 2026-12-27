@@ -3,6 +3,7 @@ package moe.plushie.armourers_workshop.core.client.gui;
 import com.apple.library.coregraphics.CGGraphicsContext;
 import com.apple.library.foundation.NSString;
 import com.apple.library.uikit.UIColor;
+import moe.plushie.armourers_workshop.api.annotation.Available;
 import moe.plushie.armourers_workshop.core.client.gui.widget.ClientMenuScreen;
 import moe.plushie.armourers_workshop.core.client.gui.widget.MenuWindow;
 import moe.plushie.armourers_workshop.core.client.gui.widget.NotificationDialog;
@@ -12,6 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
+@Available("[16, 26.2)")
 public class ServerAlertWindow extends MenuWindow<ContainerMenu> {
 
     private final ExecuteAlertPacket alertPacket;

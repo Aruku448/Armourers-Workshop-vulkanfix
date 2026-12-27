@@ -1,5 +1,6 @@
 package moe.plushie.armourers_workshop.core.client.render.element;
 
+import moe.plushie.armourers_workshop.api.annotation.Available;
 import moe.plushie.armourers_workshop.api.client.IGraphicsContext;
 import moe.plushie.armourers_workshop.api.client.IGraphicsElement;
 import moe.plushie.armourers_workshop.api.client.IGraphicsRenderable;
@@ -30,6 +31,7 @@ import java.util.IdentityHashMap;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 
+@Available("[16, 26.2)")
 @SuppressWarnings("unsed")
 public class SkinPartElement implements IGraphicsElement {
 

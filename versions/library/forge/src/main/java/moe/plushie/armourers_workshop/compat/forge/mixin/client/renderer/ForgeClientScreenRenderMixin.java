@@ -12,13 +12,23 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ClientHooks.class)
 public class ForgeClientScreenRenderMixin {
 
+    //#if MC >= 260200
+    //# @Inject(method = "extractScreen", at = @At(value = "HEAD"), remap = false)
+    //# private static void aw2$extractScreenPre(CallbackInfo ci) {
+    //#else
     @Inject(method = "drawScreen", at = @At(value = "HEAD"), remap = false)
     private static void aw2$drawScreenPre(CallbackInfo ci) {
+    //#endif
         SkinRenderMode.push(SkinRenderMode.GUI);
     }
 
+    //#if MC >= 260200
+    //# @Inject(method = "extractScreen", at = @At(value = "RETURN"), remap = false)
+    //# private static void aw2$extractScreenPost(CallbackInfo ci) {
+    //#else
     @Inject(method = "drawScreen", at = @At(value = "RETURN"), remap = false)
     private static void aw2$drawScreenPost(CallbackInfo ci) {
+    //#endif
         SkinRenderMode.pop();
     }
 }

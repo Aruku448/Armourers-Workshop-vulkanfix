@@ -1,0 +1,229 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+def shared = new Properties()
+file('../gradle.properties').withInputStream { shared.load(it) }
+def target = file('../versions/26.2')
+def versions = new Properties()
+new File(target, 'gradle.properties').withInputStream { versions.load(it) }
+
+group = 'moe.plushie'
+if (version == 'unspecified') version = "${shared.mod_version}-dev"
+java.toolchain.languageVersion = JavaLanguageVersion.of(versions.java_version.toInteger())
+
+repositories {
+    mavenCentral()
+    maven {
+        url = 'https://api.modrinth.com/maven/'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
+
+def smokeTest = providers.gradleProperty('skinSmokeTest').isPresent()
+def wearTest = providers.gradleProperty('wearTest').isPresent()
+def multiplayerTest = providers.gradleProperty('multiplayerTest').isPresent()
+def benchmark = providers.gradleProperty('skinBenchmark').isPresent()
+if ([smokeTest, wearTest, multiplayerTest, benchmark].count(true) > 1) throw new GradleException('Run the fixtures separately')
+def fixture = benchmark ? 'benchmark' : multiplayerTest ? 'multiplayerTest' : wearTest ? 'worldTest' : (smokeTest ? 'smoke' : null)
+if (fixture) {
+    sourceSets.create(fixture) {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    }
+}
+
+neoForge {
+    version = versions.forge_api_version
+    accessTransformers.from('src/main/resources/META-INF/accesstransformer.cfg')
+    mods {
+        armourers_workshop {
+            sourceSet sourceSets.main
+            if (fixture) sourceSet sourceSets[fixture]
+        }
+    }
+    runs {
+        client {
+            client()
+            if (benchmark) {
+                gameDirectory = layout.projectDirectory.dir('benchmark-run')
+                systemProperty 'aw.skinBenchmark', file(providers.gradleProperty('skinBenchmark').get()).absolutePath
+                systemProperty 'aw.frames', providers.gradleProperty('benchFrames').getOrElse('300')
+                jvmArguments.addAll('-Xmx1536m', '-XX:ActiveProcessorCount=6')
+            }
+            if (smokeTest) gameDirectory = layout.buildDirectory.dir('smoke-run')
+            if (wearTest) gameDirectory = layout.projectDirectory.dir('wear-run')
+            programArguments.addAll('--graphicsBackend', 'VULKAN')
+        }
+        server { server() }
+    }
+}
+
+// versions/setup.gradle renames .tj files and transforms resources in place.
+// Give it a private tree so switching targets never edits a developer's checkout.
+def selected = layout.buildDirectory.dir('selected')
+def sources = ['common', 'forge', 'versions/library/common', 'versions/library/forge']
+def stage = tasks.register('stageSources', Sync) {
+    from('..') {
+        include 'gradle.properties', 'versions/setup.gradle', 'versions/26.2/build.gradle', 'versions/26.2/settings.gradle', 'versions/26.2/gradle.properties'
+        sources.each { include "$it/src/main/**" }
+    }
+    into selected
+}
+def selectVersion = tasks.register('selectVersion', GradleBuild) {
+    dependsOn stage
+    // The nested build renames templates and rewrites resources in place. Tell the
+    // parent build to invalidate its snapshots of these paths before prepareSources.
+    outputs.dir(selected)
+    outputs.upToDateWhen { false }
+    dir = selected.get().dir('versions/26.2').asFile
+    tasks = ['switchCoreSource', 'applyCoreSources', 'applyCoreResources', 'applyCoreAccessWideners']
+}
+
+def targetRoots = ['common', 'forge'].collect { new File(target, "$it/src/main") }
+def prepareSources = tasks.register('prepareSources', Sync) {
+    dependsOn selectVersion
+    into layout.buildDirectory.dir('generated/aw')
+    targetRoots.each { from it }
+    sources.each { base ->
+        from(selected.map { it.dir("$base/src/main") }) {
+            // Only assets may override a shared path. Java variants must be exclusive
+            // after @Available and MC preprocessing, or duplicatesStrategy fails the build.
+            exclude { f -> !f.directory && f.path.startsWith('resources/') && targetRoots.any { new File(it, f.path).isFile() } }
+            // The 26.2 feature renderer owns its shader and submits directly to the dispatcher.
+            exclude '**/compat/mixin/client/shader/**', '**/compat/client/renderer/shader/**', '**/core/client/shader/**'
+            exclude '**/compat/client/platform/**', '**/core/client/other/ConcurrentBufferCompiler.java',
+                    '**/core/client/other/ConcurrentRenderingPipeline.java', '**/core/client/other/SceneBufferBuilder.java',
+                    '**/compat/client/renderer/AbstractRenderPipeline*.java', '**/compat/client/renderer/AbstractRenderAttachment.java',
+                    '**/compat/mixin/client/other/RenderTypeMixin.java', '**/compat/mixin/client/other/GlStateManagerMixin.java',
+                    '**/compat/mixin/client/bugfix/MergeRenderingMixin.java', '**/compat/client/renderer/vertex/AbstractBufferSourceImpl.java',
+                    '**/compat/mixin/client/bugfix/InheritablePipelineMixin.java'
+            exclude 'resources/META-INF/mods.toml', 'resources/architectury.common.json', 'resources/*.accesswidener',
+                    'resources/data/c/tags/item/**', 'resources/pack.mcmeta'
+        }
+    }
+    include 'java/**/*.java', 'resources/**'
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+}
+sourceSets.main {
+    java.srcDir layout.buildDirectory.dir('generated/aw/java')
+    resources.srcDir layout.buildDirectory.dir('generated/aw/resources')
+}
+
+dependencies {
+    compileOnly "systems.manifold:manifold-ext:${shared.manifold_version}"
+    annotationProcessor "systems.manifold:manifold-ext:${shared.manifold_version}"
+    compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
+    compileOnly 'maven.modrinth:curios:68gxflop'
+}
+
+compileJava {
+    dependsOn prepareSources
+    options.compilerArgs += ['-Xmaxerrs', '1000', '-Xplugin:Manifold no-bootstrap']
+    options.encoding = 'UTF-8'
+    options.fork = true
+    options.forkOptions.memoryMaximumSize = '4g'
+}
+processResources {
+    dependsOn prepareSources
+    inputs.property 'version', project.version
+    filteringCharset = 'UTF-8'
+    filesMatching('assets/armourers_workshop/lang/*.json') {
+        filter { line -> line.replace('fml.menu.mods.info.description.armourers_workshop', 'neoforge.screen.mods.info.description.armourers_workshop') }
+    }
+    filesMatching('META-INF/neoforge.mods.toml') { expand version: project.version }
+    doLast {
+        def mixins = new File(destinationDir, 'armourersworkshop-mixins.json')
+        def config = new JsonSlurper().parse(mixins)
+        config.client.removeAll(['client/other/RenderTypeMixin', 'client/shader/ShaderVanillaMixin',
+                                 'client/shader/ShaderOptifineMixin', 'client/shader/ShaderIrisMixin'])
+        mixins.text = JsonOutput.prettyPrint(JsonOutput.toJson(config))
+    }
+}
+
+sourceSets.test {
+    java.srcDir new File(target, 'common/src/test/java')
+    compileClasspath += sourceSets.main.compileClasspath
+    runtimeClasspath += sourceSets.main.compileClasspath
+}
+
+def os = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+def platform = os.contains('win') ? 'windows' : (os.contains('mac') ? 'macos' : 'linux')
+def arch = System.getProperty('os.arch') in ['aarch64', 'arm64'] ? '-arm64' : ''
+dependencies {
+    ['lwjgl', 'lwjgl-jemalloc', 'lwjgl-stb'].each { module ->
+        testRuntimeOnly "org.lwjgl:${module}:3.4.1:natives-${platform}${arch}"
+    }
+}
+
+// These regressions are executable checks with independent JVMs for Minecraft's static state.
+def regressions = [
+    'core.client.render.element.SkinMeshTest',
+    'compat.client.gui.renderer.NativeGuiClipTest',
+    'compat.client.gui.renderer.NativeGuiSubmissionTest',
+    'compat.client.gui.renderer.NativeGuiOrderTest',
+    'compat.client.gui.renderer.NativeGuiLayerTest',
+    'compat.client.gui.renderer.NativeDynamicTextureTest',
+    'compat.client.renderer.rendertype.NativeGuiDepthTest'
+]
+regressions.each { entry ->
+    def regression = tasks.register(entry.tokenize('.').last().uncapitalize(), JavaExec) {
+        dependsOn testClasses
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = "moe.plushie.armourers_workshop.${entry}"
+        workingDir = layout.buildDirectory.dir("checks/${name}").get().asFile
+        doFirst { workingDir.mkdirs() }
+        jvmArgs '--enable-native-access=ALL-UNNAMED', '--sun-misc-unsafe-memory-access=allow'
+    }
+    tasks.test {
+        dependsOn regression
+        exclude "**/${entry.tokenize('.').last()}*.class"
+    }
+}
+
+// FML 11.0.16's early window has an OpenGL context, incompatible with GLFW_NO_API.
+// Seed a fresh development directory only. Existing installations keep their own settings.
+tasks.named('runClient') {
+    if (smokeTest || wearTest || benchmark) {
+        dependsOn tasks.named("${fixture}Classes")
+        def directory = neoForge.runs.client.gameDirectory.get().asFile
+        def success = new File(directory, benchmark ? 'benchmark-ok' : wearTest ? 'wear-ok' : 'skin-ok')
+        doFirst {
+            delete success
+            def options = new File(directory, 'options.txt')
+            if ((wearTest || benchmark) && !options.exists()) {
+                directory.mkdirs()
+                options.text = 'onboardAccessibility:false\ntutorialStep:none\npauseOnLostFocus:false\nrenderDistance:5\nsimulationDistance:5\n' + (benchmark ? 'maxFps:260\nenableVsync:false\n' : 'maxFps:60\n')
+            }
+        }
+        doLast {
+            if (!success.isFile()) throw new GradleException("Vulkan client closed before completing ${fixture}")
+        }
+    }
+    doFirst {
+        def config = new File(neoForge.runs.client.gameDirectory.get().asFile, 'config/fml.toml')
+        if (!config.exists()) {
+            config.parentFile.mkdirs()
+            config.text = 'earlyWindowControl = false\n'
+        }
+    }
+}
+
+// Reuse ModDev's launches so the three test JVMs can run concurrently in separate directories.
+if (multiplayerTest) {
+    tasks.register('prepareMultiplayer') {
+        dependsOn 'multiplayerTestClasses', 'prepareClientRun', 'prepareServerRun'
+        doLast {
+            def commands = [:]
+            ['Client', 'Server'].each { side ->
+                def run = tasks.named("run${side}").get()
+                commands[side] = [run.javaLauncher.get().executablePath.asFile.absolutePath] + run.allJvmArgs +
+                    ['-cp', run.classpathProvider.asPath, run.mainClass.get()] + run.args
+            }
+            layout.buildDirectory.file('moddev/multiplayer.json').get().asFile.text = JsonOutput.toJson(commands)
+        }
+    }
+}

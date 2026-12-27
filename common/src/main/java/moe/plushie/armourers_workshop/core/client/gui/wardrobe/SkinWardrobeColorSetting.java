@@ -9,6 +9,7 @@ import com.apple.library.uikit.UIEvent;
 import com.apple.library.uikit.UIImage;
 import com.apple.library.uikit.UILabel;
 import com.apple.library.uikit.UIView;
+import com.apple.library.uikit.UIWindow;
 import moe.plushie.armourers_workshop.compat.client.utils.AbstractColorPicker;
 import moe.plushie.armourers_workshop.core.capability.SkinWardrobe;
 import moe.plushie.armourers_workshop.core.client.texture.PlayerSkinBakery;
@@ -75,6 +76,9 @@ public class SkinWardrobeColorSetting extends SkinWardrobeBaseSetting {
 
         private SkinPaintColor color;
         private UIButton pickerButton;
+        private long requestedSample;
+        private long appliedSample;
+        private boolean commitWhenReady;
 
         public ColorPicker(SkinPaintType paintType, CGRect frame, boolean enableAutoPick) {
             super(frame);
@@ -115,6 +119,7 @@ public class SkinWardrobeColorSetting extends SkinWardrobeBaseSetting {
             if (!(control instanceof UIButton button)) {
                 return;
             }
+            cancelSampling();
             button.setSelected(true);
             pickerButton = button;
             var window = window();
@@ -131,14 +136,48 @@ public class SkinWardrobeColorSetting extends SkinWardrobeBaseSetting {
             }
             var point = event.locationInWindow();
             var frame = window.frame();
+            long sample = ++requestedSample;
             AbstractColorPicker.pick(point.x + frame.x, point.y + frame.y, color -> {
-                updateColor(SkinPaintColor.of(color, SkinPaintTypes.NORMAL));
+                if (sample <= appliedSample || window != window()) {
+                    return;
+                }
+                if (color == 0) {
+                    // An unavailable render target cannot produce an opaque sample.
+                    cancelSampling();
+                    updateColor(getColor());
+                    return;
+                }
+                appliedSample = sample;
+                var picked = SkinPaintColor.of(color, SkinPaintTypes.NORMAL);
+                if (commitWhenReady && sample == requestedSample) {
+                    setColor(picked);
+                } else {
+                    updateColor(picked);
+                }
             });
         }
 
         public void end(UIEvent event) {
             event.cancel(InvokerResult.FAIL);
-            setColor(color);
+            // On backends with asynchronous readback the last mouse move can still be in flight.
+            if (appliedSample < requestedSample) {
+                removeMouseTargets();
+                commitWhenReady = true;
+            } else {
+                setColor(color);
+            }
+        }
+
+        @Override
+        public void willMoveToWindow(UIWindow newWindow) {
+            if (pickerButton != null) {
+                cancelSampling();
+                updateColor(getColor());
+            }
+            super.willMoveToWindow(newWindow);
+        }
+
+        private void removeMouseTargets() {
             var window = window();
             if (window != null) {
                 window.removeGlobalTarget(this, UIControl.Event.MOUSE_MOVED);
@@ -196,11 +235,20 @@ public class SkinWardrobeColorSetting extends SkinWardrobeBaseSetting {
             return itemStack.getOrDefault(ModDataComponents.TOOL_COLOR.get(), SkinPaintColor.CLEAR);
         }
 
-        private void setColor(SkinPaintColor newValue) {
+        private void cancelSampling() {
+            appliedSample = requestedSample;
             if (pickerButton != null) {
+                if (!commitWhenReady) {
+                    removeMouseTargets();
+                }
                 pickerButton.setSelected(false);
                 pickerButton = null;
             }
+            commitWhenReady = false;
+        }
+
+        private void setColor(SkinPaintColor newValue) {
+            cancelSampling();
             updateColor(newValue);
             if (Objects.equals(getColor(), newValue)) {
                 return;

@@ -1,17 +1,22 @@
 # setup "v3.2.1" "16.5"
 set -e
+. ./scripts/versions.sh
 
 release_version="${1:-2.0.0-homebaked}"
 minecraft_versions="${2:-..}"
 
 # calculate versions.
 version="$(echo "$release_version" | cut -d'v' -f2)"
-game_version="$(cat "versions/$minecraft_versions/gradle.properties" | sed -n 's/^minecraft_api_version=//p')"
+game_version="$(sed -n 's/^minecraft_api_version=//p' "versions/$minecraft_versions/gradle.properties")"
 
-forge_platform="$(cat "versions/$minecraft_versions/forge/gradle.properties" | sed -n 's/^loom\.platform=//p')"
-fabric_platform="$(cat "versions/$minecraft_versions/fabric/gradle.properties" | sed -n 's/^loom\.platform=//p')"
+forge_platform="$(sed -n 's/^loom\.platform=//p' "versions/$minecraft_versions/forge/gradle.properties")"
+fabric_platform="$(sed -n 's/^loom\.platform=//p' "versions/$minecraft_versions/fabric/gradle.properties")"
 
-cache_dependencies="$(find versions -maxdepth 2 -type f -name gradle.properties -print0 | xargs -0 sed -n '/^[^_]*_api_version=/p' | sort)"
+cache_dependencies="$(
+  for dir in $(root_version_dirs); do
+    sed -n '/^[^_]*_api_version=/p' "$dir/gradle.properties"
+  done | sort
+)"
 
 # generate build outputs.
 echo "version=$version"

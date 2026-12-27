@@ -2,6 +2,7 @@ package com.apple.library.impl;
 
 import com.apple.library.coregraphics.CGRect;
 import com.mojang.blaze3d.platform.Window;
+import moe.plushie.armourers_workshop.api.annotation.Available;
 import moe.plushie.armourers_workshop.api.client.IVertexConsumer;
 import moe.plushie.armourers_workshop.compat.client.renderer.vertex.AbstractBufferSource;
 import moe.plushie.armourers_workshop.core.client.other.SkinRenderTypes;
@@ -21,6 +22,7 @@ import java.util.Objects;
 import java.util.Stack;
 import java.util.function.BiConsumer;
 
+@Available("[16, 26.2)")
 public class ClipManagerImpl {
 
     private final ScissorRenderer scissorRenderer = new ScissorRenderer();

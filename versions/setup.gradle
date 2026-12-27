@@ -273,7 +273,7 @@ tasks.register("applyCoreAccessWideners") {
 tasks.register("applyCoreProperties") {
     doLast {
         def rootPath = rootDir.absolutePath
-        fileTree(rootPath).matching { include "**/*.properties" }.forEach {
+        fileTree(rootPath).matching { include "gradle.properties", "*/gradle.properties" }.forEach {
             def target = new File(rootDir, "../../${it.absolutePath.replace(rootPath, "")}")
             def contents = target.getText("UTF-8")
             def properties = new Properties()

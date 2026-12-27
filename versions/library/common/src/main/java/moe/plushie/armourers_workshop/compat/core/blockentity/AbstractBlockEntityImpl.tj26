@@ -2,6 +2,10 @@ package moe.plushie.armourers_workshop.compat.core.blockentity;
 
 import moe.plushie.armourers_workshop.api.annotation.Available;
 import moe.plushie.armourers_workshop.api.core.IDataSerializer;
+//#if MC >= 260200
+//# import moe.plushie.armourers_workshop.compat.core.block.AbstractBlock;
+//# import moe.plushie.armourers_workshop.core.blockentity.DyeTableBlockEntity;
+//#endif
 import moe.plushie.armourers_workshop.compat.core.data.serializer.AbstractDataSerializer;
 import moe.plushie.armourers_workshop.core.network.BlockEntityDataPacket;
 import moe.plushie.armourers_workshop.core.utils.SerializationContext;
@@ -27,6 +31,24 @@ public abstract class AbstractBlockEntityImpl extends BlockEntity {
     public abstract void readAdditionalData(IDataSerializer serializer);
 
     public abstract void writeAdditionalData(IDataSerializer serializer);
+
+    //#if MC >= 260200
+    //# @Override
+    //# public void preRemoveSideEffects(BlockPos pos, BlockState oldState) {
+        //# // The replacement is installed, but the old block entity can still be queried here.
+        //# // After LevelChunk.removeBlockEntity the armourer and multi-block cleanup lose that data.
+        //# var level = getLevel();
+        //# if (level != null && oldState.getBlock() instanceof AbstractBlock block) {
+            //# block.onRemove(oldState, level, pos, level.getBlockState(pos), false, null);
+            //# if (this instanceof DyeTableBlockEntity) {
+                //# // DyeTableBlock dropped slot 9. Slots 0–8 are the palette and input preview.
+                //# return;
+            //# }
+        //# }
+        //# // Vanilla handles containers without a custom drop handler, including the outfit maker.
+        //# super.preRemoveSideEffects(pos, oldState);
+    //# }
+    //#endif
 
     @Override
     protected final void loadAdditional(ValueInput input) {

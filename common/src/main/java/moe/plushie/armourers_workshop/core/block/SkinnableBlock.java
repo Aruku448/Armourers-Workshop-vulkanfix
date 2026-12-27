@@ -2,6 +2,7 @@ package moe.plushie.armourers_workshop.core.block;
 
 import moe.plushie.armourers_workshop.api.common.ILootBuilder;
 import moe.plushie.armourers_workshop.compat.core.AbstractLootContextParams;
+import moe.plushie.armourers_workshop.compat.core.AbstractVanillaTypes;
 import moe.plushie.armourers_workshop.compat.core.blockentity.AbstractBlockEntityProvider;
 import moe.plushie.armourers_workshop.core.blockentity.SkinnableBlockEntity;
 import moe.plushie.armourers_workshop.core.data.SkinBlockPlaceContext;
@@ -151,7 +152,7 @@ public class SkinnableBlock extends AbstractAttachedHorizontalBlock implements A
         }
         if (blockEntity.isBed() && !player.isSecondaryUseActive()) {
             if (ModPermissions.SKINNABLE_SLEEP.accept(blockEntity, player)) {
-                var bedState = Blocks.RED_BED.defaultBlockState().setValue(PART, BedPart.HEAD);
+                var bedState = AbstractVanillaTypes.redBed().defaultBlockState().setValue(PART, BedPart.HEAD);
                 return super.abi$useWithoutItem(bedState, level, blockEntity.getBedPos(), player, interactionHand, blockHitResult);
             }
         }

@@ -4,7 +4,7 @@ import moe.plushie.armourers_workshop.api.annotation.Available;
 import moe.plushie.armourers_workshop.core.utils.OpenResourceKey;
 import net.minecraft.client.renderer.texture.SimpleTexture;
 
-@Available("[16, )")
+@Available("[16, 26.2)")
 public class AbstractSimpleTexture {
 
     public static SimpleTexture create(OpenResourceKey key) {

@@ -56,6 +56,7 @@ import moe.plushie.armourers_workshop.library.data.GlobalSkinLibrary;
 import moe.plushie.armourers_workshop.library.data.SkinLibraryManager;
 import moe.plushie.armourers_workshop.library.data.impl.MinecraftAuth;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
 
 import java.util.stream.Stream;
@@ -125,7 +126,7 @@ public class ClientProxy {
 
         EventBus.register(ClientPlayerEvent.LoggingIn.class, event -> {
             var player = event.player();
-            if (player == null || !player.equals(Minecraft.getInstance().player)) {
+            if (!isLocalPlayer(player)) {
                 return; // other players join
             }
             SkinBakery.start();
@@ -138,7 +139,7 @@ public class ClientProxy {
         });
         EventBus.register(ClientPlayerEvent.LoggingOut.class, event -> {
             var player = event.player();
-            if (player == null || !player.equals(Minecraft.getInstance().player)) {
+            if (!isLocalPlayer(player)) {
                 return; // other players leave
             }
             SmartParticleManager.stop();
@@ -214,5 +215,14 @@ public class ClientProxy {
 
         EventBus.register(ItemTooltipEvent.Gather.class, ItemTooltipManager::gatherSkinTooltip);
         EventBus.register(ItemTooltipEvent.Render.class, ItemTooltipManager::renderSkinTooltip);
+    }
+
+    private static boolean isLocalPlayer(Player player) {
+        //#if MC >= 260200
+        //# // NeoForge fires login before setId. Entity.equals reads the ID even for the same player.
+        //# return player != null && player == Minecraft.getInstance().player;
+        //#else
+        return player != null && player.equals(Minecraft.getInstance().player);
+        //#endif
     }
 }

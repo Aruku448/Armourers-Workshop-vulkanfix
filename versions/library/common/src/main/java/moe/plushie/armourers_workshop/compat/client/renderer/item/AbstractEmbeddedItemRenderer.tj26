@@ -4,16 +4,21 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import moe.plushie.armourers_workshop.api.annotation.Available;
 import moe.plushie.armourers_workshop.api.annotation.Dist;
 import moe.plushie.armourers_workshop.api.annotation.OnlyIn;
+//#if MC < 260200
 import moe.plushie.armourers_workshop.compat.api.entity.EntityAccessor;
+//#endif
 import moe.plushie.armourers_workshop.compat.client.entity.state.AbstractItemStackRenderState;
 import moe.plushie.armourers_workshop.compat.client.item.AbstractItemDisplayContext;
 import moe.plushie.armourers_workshop.compat.client.renderer.graphics.AbstractGraphicsRenderer;
 import moe.plushie.armourers_workshop.core.client.render.EmbeddedItemStackRenderer;
 import moe.plushie.armourers_workshop.core.client.render.model.EmbeddedItemModel;
 import moe.plushie.armourers_workshop.core.client.render.state.EntityRenderState;
+import moe.plushie.armourers_workshop.core.client.render.state.RenderStateManager;
 import moe.plushie.armourers_workshop.core.utils.Objects;
 import moe.plushie.armourers_workshop.core.utils.OpenItemDisplayContext;
+import moe.plushie.armourers_workshop.core.utils.TickUtils;
 import moe.plushie.armourers_workshop.init.ModDebugger;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.item.ItemModel;
@@ -81,12 +86,27 @@ public class AbstractEmbeddedItemRenderer implements SpecialModelRenderer<ItemSt
             return null;
         }
 
+        //#if MC >= 260200
+        //# // Keep player and living-entity state, including bow draw time. Calling the vanilla
+        //# // entity renderer here would recursively extract the same held item.
+        //# if (entity != null) {
+            //# var manager = RenderStateManager.<Entity, EntityRenderState>create(entity);
+            //# var state = manager.createRenderState(entity);
+            //# if (state != null) {
+                //# manager.extractRenderState(entity, state);
+                //# state.setPartialTick(Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false));
+                //# state.setAnimationTick(TickUtils.animationTick());
+                //# itemModel.setEntityRenderState(state);
+            //# }
+        //# }
+        //#else
         // we required an entity state for render embedded item model.
         itemModel.setEntityRenderState(Objects.flatMap(entity, it -> {
             var entityRenderState = new EntityRenderState();
             EntityRenderState.extract((EntityAccessor) it, entityRenderState);
             return entityRenderState;
         }));
+        //#endif
 
         return new AbstractEmbeddedItemRenderer(itemModel);
     }

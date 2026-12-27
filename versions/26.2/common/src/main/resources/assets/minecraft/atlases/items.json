@@ -1,0 +1,8 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "armourers_workshop:entity/mannequin"
+    }
+  ]
+}

@@ -2,6 +2,9 @@ package moe.plushie.armourers_workshop.api.registry;
 
 import moe.plushie.armourers_workshop.api.client.IEntityRenderer;
 import moe.plushie.armourers_workshop.api.common.IEntityType;
+//#if MC >= 260200
+//# import net.minecraft.tags.TagKey;
+//#endif
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Block;
 
@@ -18,7 +21,11 @@ public interface IEntityTypeBuilder<T extends Entity> extends IRegistryBuilder<I
 
     IEntityTypeBuilder<T> fireImmune();
 
+    //#if MC >= 260200
+    //# IEntityTypeBuilder<T> specificSpawnBlocks(TagKey<Block> blocks);
+    //#else
     IEntityTypeBuilder<T> specificSpawnBlocks(Block... blocks);
+    //#endif
 
     IEntityTypeBuilder<T> spawnableFarFromPlayer();
 

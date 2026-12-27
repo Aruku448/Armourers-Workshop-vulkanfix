@@ -2,15 +2,17 @@ package moe.plushie.armourers_workshop.compat.client.texture;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.textures.FilterMode;
+//#if MC >= 260200
+//# import com.mojang.blaze3d.GpuFormat;
+//# import com.mojang.blaze3d.textures.GpuTexture;
+//#else
 import com.mojang.blaze3d.textures.TextureFormat;
+//#endif
 import moe.plushie.armourers_workshop.api.annotation.Available;
 import moe.plushie.armourers_workshop.api.annotation.Dist;
 import moe.plushie.armourers_workshop.api.annotation.OnlyIn;
-import moe.plushie.armourers_workshop.core.utils.OpenResourceKey;
 import moe.plushie.armourers_workshop.utils.RenderSystem;
 import net.minecraft.client.renderer.texture.AbstractTexture;
-
-import java.awt.image.BufferedImage;
 
 @Available("[26, )")
 @OnlyIn(Dist.CLIENT)
@@ -30,10 +32,23 @@ public class AbstractImageTexture extends AbstractTexture {
             this.close();
         }
         this.pixels = new NativeImage(width, height, bl);
+        //#if MC >= 260200
+        //# try {
+            //# var gpuDevice = RenderSystem.getDevice();
+            //# this.texture = gpuDevice.createTexture(name, GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
+                    //# GpuFormat.RGBA8_UNORM, width, height, 1, 1);
+            //# this.textureView = gpuDevice.createTextureView(this.texture);
+            //# this.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+        //# } catch (RuntimeException | Error failure) {
+            //# close();
+            //# throw failure;
+        //# }
+        //#else
         var gpuDevice = RenderSystem.getDevice();
         this.texture = gpuDevice.createTexture(name, 5, TextureFormat.RGBA8, width, height, 1, 1);
         this.textureView = gpuDevice.createTextureView(this.texture);
         this.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+        //#endif
     }
 
     protected void upload() {
@@ -42,7 +57,6 @@ public class AbstractImageTexture extends AbstractTexture {
         }
         RenderSystem.getDevice().createCommandEncoder().writeToTexture(this.texture, this.pixels);
     }
-
 
     @Override
     public void close() {

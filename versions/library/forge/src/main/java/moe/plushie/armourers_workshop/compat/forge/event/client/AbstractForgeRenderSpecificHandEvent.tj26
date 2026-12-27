@@ -10,15 +10,28 @@ import moe.plushie.armourers_workshop.core.client.render.state.PlayerRenderState
 import moe.plushie.armourers_workshop.core.client.texture.OverlayTexture;
 import moe.plushie.armourers_workshop.core.utils.OpenInteractionHand;
 import moe.plushie.armourers_workshop.init.event.client.RenderSpecificHandEvent;
+//#if MC >= 260200
+//# import net.minecraft.client.Minecraft;
+//# import net.minecraft.world.entity.player.Player;
+//#endif
 import net.minecraft.world.entity.HumanoidArm;
 
 @Available("[26, )")
 public class AbstractForgeRenderSpecificHandEvent {
 
     public static IEventHandler<RenderSpecificHandEvent> armFactory() {
+        //#if MC >= 260200
+        //# return AbstractForgeClientEventsImpl.RENDER_SPECIFIC_HAND.flatMap(event -> {
+            //# if (!(event.getAvatar() instanceof Player player)) {
+                //# return null;
+            //# }
+            //# var partialTick = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+            //# PlayerRenderState renderState = AbstractRenderState.create(player, 0, partialTick);
+        //#else
         return AbstractForgeClientEventsImpl.RENDER_SPECIFIC_HAND.map(event -> {
             var partialTick = 1.0f;
             PlayerRenderState renderState = AbstractRenderState.create(event.getPlayer(), 0, partialTick);
+        //#endif
             return new RenderSpecificHandEvent() {
                 @Override
                 public float partialTick() {
@@ -27,7 +40,11 @@ public class AbstractForgeRenderSpecificHandEvent {
 
                 @Override
                 public int lightmap() {
+                    //#if MC >= 260200
+                    //# return event.getLightCoords();
+                    //#else
                     return event.getPackedLight();
+                    //#endif
                 }
 
                 @Override

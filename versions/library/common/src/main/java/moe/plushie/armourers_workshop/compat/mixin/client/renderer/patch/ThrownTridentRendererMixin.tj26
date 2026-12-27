@@ -34,7 +34,12 @@ public class ThrownTridentRendererMixin<T extends ThrownTrident, S extends Throw
         EventManager.post(RenderEntityEvent.Setup.class, AbstractRenderEntityEvent.setup(entity, renderState, f, Objects.unsafeCast(this)));
     }
 
-    @Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/ThrownTridentRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/feature/ItemFeatureRenderer;getFoilRenderType(Lnet/minecraft/client/renderer/rendertype/RenderType;Z)Lnet/minecraft/client/renderer/rendertype/RenderType;"))
+    @Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/ThrownTridentRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
+            //#if MC >= 260200
+            //# at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/OrderedSubmitNodeCollector;submitModel(Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/resources/Identifier;IIILnet/minecraft/client/renderer/feature/ModelFeatureRenderer$CrumblingOverlay;)V"))
+            //#else
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/feature/ItemFeatureRenderer;getFoilRenderType(Lnet/minecraft/client/renderer/rendertype/RenderType;Z)Lnet/minecraft/client/renderer/rendertype/RenderType;"))
+            //#endif
     public void aw2$renderPre(I renderState, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CameraRenderState cameraRenderState, CallbackInfo ci) {
         EventManager.post(RenderEntityEvent.Pre.class, AbstractRenderEntityEvent.pre(renderState, LightmapTexture.DEFAULT, OverlayTexture.NO_OVERLAY, poseStack, submitNodeCollector, cameraRenderState, EntityRenderer.class.cast(this)));
         if (!aw2$transformModel.root.isVisible()) {

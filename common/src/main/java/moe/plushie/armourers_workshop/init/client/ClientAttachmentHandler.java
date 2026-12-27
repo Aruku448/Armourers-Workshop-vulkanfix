@@ -11,7 +11,11 @@ import moe.plushie.armourers_workshop.core.skin.attachment.SkinAttachmentPose;
 import moe.plushie.armourers_workshop.core.skin.attachment.SkinAttachmentType;
 import moe.plushie.armourers_workshop.core.skin.attachment.SkinAttachmentTypes;
 import moe.plushie.armourers_workshop.core.utils.OpenItemDisplayContext;
+//#if MC >= 260200
+//# import net.minecraft.client.renderer.SubmitNodeCollector;
+//#else
 import net.minecraft.client.renderer.MultiBufferSource;
+//#endif
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
@@ -26,8 +30,12 @@ public class ClientAttachmentHandler {
     private static final OpenVector3f GUN_RIGHT_WAIST_ORIGIN = new OpenVector3f(4, 12, 0);
     private static final OpenVector3f GUN_BACKPACK_ORIGIN = new OpenVector3f(0, 24, 2);
 
+    //#if MC >= 260200
+    //# public static void onRenderName(Entity entity, Component name, PoseStack poseStackIn, SubmitNodeCollector collector) {
+    //#else
     public static void onRenderName(Entity entity, Component name, PoseStack poseStackIn, MultiBufferSource bufferSourceIn) {
-        apply(entity, SkinAttachmentTypes.NAME, 0, poseStackIn, bufferSourceIn, (poseStack, attachmentPose, index) -> {
+    //#endif
+        apply(entity, SkinAttachmentTypes.NAME, 0, poseStackIn, (poseStack, attachmentPose, index) -> {
             // calculate the distance from target.
             var offset1 = OpenVector3f.ZERO.transforming(poseStack.last().pose());
             var offset2 = OpenVector3f.ZERO.transforming(attachmentPose.pose());
@@ -40,13 +48,17 @@ public class ClientAttachmentHandler {
         });
     }
 
+    //#if MC >= 260200
+    //# public static void onRenderHand(Entity entity, ItemStack itemStack, OpenItemDisplayContext displayContext, PoseStack poseStackIn, SubmitNodeCollector collector, Consumer<ItemStack> handler) {
+    //#else
     public static void onRenderHand(Entity entity, ItemStack itemStack, OpenItemDisplayContext displayContext, PoseStack poseStackIn, MultiBufferSource bufferSourceIn, Consumer<ItemStack> handler) {
+    //#endif
         var attachmentType = switch (displayContext) {
             case FIRST_PERSON_LEFT_HAND, THIRD_PERSON_LEFT_HAND -> SkinAttachmentTypes.LEFT_HAND;
             case FIRST_PERSON_RIGHT_HAND, THIRD_PERSON_RIGHT_HAND -> SkinAttachmentTypes.RIGHT_HAND;
             default -> SkinAttachmentTypes.UNKNOWN;
         };
-        applyMultiple(entity, attachmentType, poseStackIn, bufferSourceIn, (poseStack, attachmentPose, index) -> {
+        applyMultiple(entity, attachmentType, poseStackIn, (poseStack, attachmentPose, index) -> {
             // ..
             if (poseStack != null && attachmentPose != null) {
                 poseStack.last().set(attachmentPose);
@@ -57,18 +69,26 @@ public class ClientAttachmentHandler {
         });
     }
 
+    //#if MC >= 260200
+    //# public static void onRenderParrot(Entity entity, boolean isLeft, PoseStack poseStackIn, SubmitNodeCollector collector) {
+    //#else
     public static void onRenderParrot(Entity entity, boolean isLeft, PoseStack poseStackIn, MultiBufferSource bufferSourceIn) {
+    //#endif
         var attachmentType = SkinAttachmentTypes.RIGHT_SHOULDER;
         if (isLeft) {
             attachmentType = SkinAttachmentTypes.LEFT_SHOULDER;
         }
-        apply(entity, attachmentType, 0, poseStackIn, bufferSourceIn, (poseStack, attachmentPose, index) -> {
+        apply(entity, attachmentType, 0, poseStackIn, (poseStack, attachmentPose, index) -> {
             poseStack.last().set(attachmentPose);
             poseStack.translate(0, -1.5f, 0);
         });
     }
 
+    //#if MC >= 260200
+    //# public static void onRenderGun(Entity entity, ItemStack itemStack, OpenVector3f offset, PoseStack poseStackIn, SubmitNodeCollector collector) {
+    //#else
     public static void onRenderGun(Entity entity, ItemStack itemStack, OpenVector3f offset, PoseStack poseStackIn, MultiBufferSource bufferSourceIn) {
+    //#endif
         var attachmentType = SkinAttachmentTypes.BACKPACK;
         var attachmentOrigin = GUN_BACKPACK_ORIGIN;
 
@@ -89,13 +109,13 @@ public class ClientAttachmentHandler {
         float dy = (ty - attachmentOrigin.y()) / 16f;
         float dz = (tz - attachmentOrigin.z()) / 16f;
 
-        apply(entity, attachmentType, 0, poseStackIn, bufferSourceIn, (poseStack, attachmentPose, index) -> {
+        apply(entity, attachmentType, 0, poseStackIn, (poseStack, attachmentPose, index) -> {
             poseStack.last().set(attachmentPose);
             poseStack.translate(-dx, -dy, dz);
         });
     }
 
-    private static void apply(Entity entity, SkinAttachmentType attachmentType, int index, PoseStack poseStackIn, MultiBufferSource buffersIn, Applier applier) {
+    private static void apply(Entity entity, SkinAttachmentType attachmentType, int index, PoseStack poseStackIn, Applier applier) {
         var renderData = EntityRenderData.of(entity);
         if (renderData == null) {
             return;
@@ -108,7 +128,7 @@ public class ClientAttachmentHandler {
         applier.apply(poseStack, attachmentPose, index);
     }
 
-    private static void applyMultiple(Entity entity, SkinAttachmentType attachmentType, PoseStack poseStackIn, MultiBufferSource buffersIn, Applier applier) {
+    private static void applyMultiple(Entity entity, SkinAttachmentType attachmentType, PoseStack poseStackIn, Applier applier) {
         var renderData = EntityRenderData.of(entity);
         if (renderData == null) {
             applier.apply(null, null, 0);
@@ -119,8 +139,16 @@ public class ClientAttachmentHandler {
         if (attachmentPoses != null) {
             attachmentPoses.forEach((index, attachmentPose) -> {
                 poseStack.pushPose();
+                //#if MC >= 260200
+                //# try {
+                    //# applier.apply(poseStack, attachmentPose, index);
+                //# } finally {
+                    //# poseStack.popPose();
+                //# }
+                //#else
                 applier.apply(poseStack, attachmentPose, index);
                 poseStack.popPose();
+                //#endif
             });
             if (attachmentPoses.containsKey(0)) {
                 return; // all is rendering.

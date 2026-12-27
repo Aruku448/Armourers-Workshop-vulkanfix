@@ -16,11 +16,28 @@ import java.util.List;
 @Mixin(KeyMappingLookup.class)
 public class ForgeKeyMappingMixin {
 
+    //#if MC >= 260200
+    //# @Inject(method = "getAll(Lcom/mojang/blaze3d/platform/InputConstants$Key;Z)Ljava/util/List;", at = @At("RETURN"))
+    //# private void aw$getAll(InputConstants.Key keyCode, boolean releasing, CallbackInfoReturnable<List<KeyMapping>> cir) {
+    //#else
     @Inject(method = "getAll", at = @At("RETURN"))
     private void aw$getAll(InputConstants.Key keyCode, CallbackInfoReturnable<List<KeyMapping>> cir) {
+    //#endif
         var mappings = AbstractForgeKeyMapping.findKeysByCode(keyCode);
+        //#if MC >= 260200
+        //# if (mappings == null) {
+            //# return;
+        //# }
+        //# var matches = cir.getReturnValue();
+        //# for (var mapping : mappings) {
+            //# if (!matches.contains(mapping)) {
+                //# matches.add(mapping);
+            //# }
+        //# }
+        //#else
         if (mappings != null) {
             cir.getReturnValue().addAll(mappings);
         }
+        //#endif
     }
 }

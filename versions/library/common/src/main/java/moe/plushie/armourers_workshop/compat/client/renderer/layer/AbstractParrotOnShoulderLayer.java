@@ -5,7 +5,11 @@ import moe.plushie.armourers_workshop.api.annotation.Available;
 import moe.plushie.armourers_workshop.api.annotation.Dist;
 import moe.plushie.armourers_workshop.api.annotation.OnlyIn;
 import moe.plushie.armourers_workshop.init.client.ClientAttachmentHandler;
+//#if MC >= 260200
+//# import net.minecraft.client.renderer.SubmitNodeCollector;
+//#else
 import net.minecraft.client.renderer.MultiBufferSource;
+//#endif
 import net.minecraft.world.entity.player.Player;
 
 @Available("[16, )")
@@ -13,10 +17,18 @@ import net.minecraft.world.entity.player.Player;
 public class AbstractParrotOnShoulderLayer {
 
     private static Player PLAYER;
+    //#if MC >= 260200
+    //# private static SubmitNodeCollector BUFFER_SOURCE;
+    //#else
     private static MultiBufferSource BUFFER_SOURCE;
+    //#endif
     private static boolean IS_LEFT;
 
+    //#if MC >= 260200
+    //# public static void push(PoseStack poseStackIn, SubmitNodeCollector bufferSourceIn, int i, Player player, boolean bl) {
+    //#else
     public static void push(PoseStack poseStackIn, MultiBufferSource bufferSourceIn, int i, Player player, boolean bl) {
+    //#endif
         PLAYER = player;
         BUFFER_SOURCE = bufferSourceIn;
         IS_LEFT = bl;

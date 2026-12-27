@@ -10,7 +10,13 @@ import moe.plushie.armourers_workshop.api.client.IGraphicsRenderable;
 import moe.plushie.armourers_workshop.api.core.math.IPoseStack;
 import moe.plushie.armourers_workshop.compat.client.renderer.vertex.AbstractBufferBuilder;
 import moe.plushie.armourers_workshop.compat.client.math.AbstractPoseStack;
+//#if MC >= 260200
+//# import moe.plushie.armourers_workshop.compat.client.gui.renderer.NativeGuiClip;
+//# import moe.plushie.armourers_workshop.core.client.texture.SmartTextureManager;
+//# import net.minecraft.client.renderer.SubmitNodeStorage;
+//#else
 import moe.plushie.armourers_workshop.compat.client.renderer.AbstractRenderPipeline;
+//#endif
 import moe.plushie.armourers_workshop.core.client.other.SceneGraphicsContext;
 import moe.plushie.armourers_workshop.core.client.other.SceneGraphicsRenderer;
 import net.minecraft.client.Minecraft;
@@ -25,6 +31,9 @@ import java.util.function.Consumer;
 @OnlyIn(Dist.CLIENT)
 public class AbstractGraphicsRenderer implements SceneGraphicsRenderer {
 
+    //#if MC >= 260200
+    //# private static final SubmitNodeStorage DEFAULT_SUBMITS = new SubmitNodeStorage();
+    //#endif
     public static final AbstractGraphicsRenderer OUTLINE = new AbstractGraphicsRenderer(new PoseStack(), getDefaultSubmitNodeCollector(), null);
     public static final AbstractGraphicsRenderer TESSELATOR = new AbstractGraphicsRenderer(new PoseStack(), getDefaultSubmitNodeCollector(), null);
 
@@ -66,12 +75,21 @@ public class AbstractGraphicsRenderer implements SceneGraphicsRenderer {
     }
 
     public static SubmitNodeCollector getDefaultSubmitNodeCollector() {
+        //#if MC >= 260200
+        //# return DEFAULT_SUBMITS;
+        //#else
         return Minecraft.getInstance().gameRenderer.getFeatureRenderDispatcher().getSubmitNodeStorage();
+        //#endif
     }
 
     @Override
     public void submit(IGraphicsRenderable renderable) {
         var renderType = renderable.renderType();
+        //#if MC >= 260200
+        //# SmartTextureManager.getInstance().pin(renderType);
+        //# NativeGuiClip.submit(submitNodeCollector, poseStack, renderType.get(), (pose, builder) ->
+                //# renderable.render(AbstractPoseStack.wrap(pose), AbstractBufferBuilder.wrap(builder)));
+        //#else
         // submit an renderable element into the pipeline.
         var pipeline = AbstractRenderPipeline.of(renderType);
         if (pipeline != null) {
@@ -82,6 +100,7 @@ public class AbstractGraphicsRenderer implements SceneGraphicsRenderer {
         submitNodeCollector.submitCustomGeometry(poseStack, renderType.get(), (pose, builder) -> {
             renderable.render(AbstractPoseStack.wrap(pose), AbstractBufferBuilder.wrap(builder));
         });
+        //#endif
     }
 
     @Override
@@ -91,10 +110,16 @@ public class AbstractGraphicsRenderer implements SceneGraphicsRenderer {
 
     @Override
     public void flush() {
+        //#if MC >= 260200
+        //# if (submitNodeCollector == DEFAULT_SUBMITS) {
+            //# Minecraft.getInstance().gameRenderer.featureRenderDispatcher().renderAllFeatures(DEFAULT_SUBMITS);
+        //# }
+        //#else
         var featureRenderDispatcher = Minecraft.getInstance().gameRenderer.getFeatureRenderDispatcher();
         if (featureRenderDispatcher.getSubmitNodeStorage() == submitNodeCollector) {
             featureRenderDispatcher.renderAllFeatures();
         }
+        //#endif
     }
 
     @Override

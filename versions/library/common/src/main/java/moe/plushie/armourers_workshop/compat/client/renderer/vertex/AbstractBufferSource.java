@@ -1,6 +1,7 @@
 package moe.plushie.armourers_workshop.compat.client.renderer.vertex;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import moe.plushie.armourers_workshop.api.annotation.Available;
 import moe.plushie.armourers_workshop.api.client.IBufferSource;
 import moe.plushie.armourers_workshop.api.client.IRenderType;
 import moe.plushie.armourers_workshop.api.client.IVertexConsumer;
@@ -10,6 +11,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import java.time.Duration;
 import java.util.function.Supplier;
 
+@Available("[16, 26.2)")
 public class AbstractBufferSource implements IBufferSource {
 
     private static final AbstractBufferSource DEFAULT = create(AbstractBufferSourceImpl::bufferSource);

@@ -3,10 +3,16 @@ package moe.plushie.armourers_workshop.compat.forge.extensions.net.minecraft.cli
 import moe.plushie.armourers_workshop.api.annotation.Available;
 import moe.plushie.armourers_workshop.compat.forge.AbstractForgeClientEventsImpl;
 import net.minecraft.client.gui.render.pip.PictureInPictureRenderer;
+//#if MC < 260200
 import net.minecraft.client.renderer.MultiBufferSource;
+//#endif
 import net.minecraft.client.renderer.state.gui.pip.PictureInPictureRenderState;
 
+//#if MC >= 260200
+//# import java.util.function.Supplier;
+//#else
 import java.util.function.Function;
+//#endif
 
 import manifold.ext.rt.api.Extension;
 import manifold.ext.rt.api.ThisClass;
@@ -15,7 +21,11 @@ import manifold.ext.rt.api.ThisClass;
 @Extension
 public class PictureInPictureRendererExt {
 
+    //#if MC >= 260200
+    //# public static <T extends PictureInPictureRenderState> void registerPictureInPictureRendererFO(@ThisClass Class<?> clazz, Class<T> stateClass, Supplier<PictureInPictureRenderer<T>> factory) {
+    //#else
     public static <T extends PictureInPictureRenderState> void registerPictureInPictureRendererFO(@ThisClass Class<?> clazz, Class<T> stateClass, Function<MultiBufferSource.BufferSource, PictureInPictureRenderer<T>> factory) {
+    //#endif
         AbstractForgeClientEventsImpl.PICTURE_IN_PICTURE_RENDERERS_REGISTRY.listen(event -> {
             event.register(stateClass, factory);
         });

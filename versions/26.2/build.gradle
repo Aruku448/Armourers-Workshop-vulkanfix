@@ -1,0 +1,8 @@
+// The selector rewrites sources in place. Only run it in the staged NeoForge build.
+if (gradle.parent == null) {
+    throw new GradleException("Minecraft 26.2 uses a standalone build. Run ./gradlew -p neoforge build from the repository root.")
+}
+
+apply from: "../setup.gradle"
+// The standalone NeoForge build reads its properties directly.
+tasks.named("applyCoreProperties") { enabled = false }

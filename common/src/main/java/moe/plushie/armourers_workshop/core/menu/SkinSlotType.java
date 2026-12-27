@@ -118,7 +118,11 @@ public enum SkinSlotType {
     }
 
     public OpenResourceKey icon() {
+        //#if MC >= 260200
+        //# return ModConstants.key("slot/" + serializedName);
+        //#else
         return ModConstants.key("item/slot/" + serializedName);
+        //#endif
     }
 
     public boolean isResizable() {

@@ -4,6 +4,7 @@ import moe.plushie.armourers_workshop.api.annotation.Available;
 import moe.plushie.armourers_workshop.api.annotation.Dist;
 import moe.plushie.armourers_workshop.api.annotation.OnlyIn;
 import moe.plushie.armourers_workshop.api.client.IEntityRenderer;
+import moe.plushie.armourers_workshop.compat.core.AbstractVanillaTypes;
 import moe.plushie.armourers_workshop.core.data.DataPackType;
 import moe.plushie.armourers_workshop.init.ModLog;
 import moe.plushie.armourers_workshop.init.platform.DataPackManager;
@@ -44,7 +45,7 @@ public class AbstractEntityRenderDispatcher {
         var builder = new Builder();
         // collect the player entity renderers.
         dispatcher.playerRenderers.forEach((key, value) -> {
-            builder.add(EntityType.PLAYER, String.format("%s", key), value);
+            builder.add(AbstractVanillaTypes.player(), String.format("%s", key), value);
         });
         // collect the entity renderers.
         dispatcher.renderers.forEach((key, value) -> {

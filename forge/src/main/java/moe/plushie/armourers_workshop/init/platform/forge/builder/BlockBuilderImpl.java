@@ -16,6 +16,9 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.function.Function;
+//#if MC >= 260200
+//# import java.util.function.Predicate;
+//#endif
 import java.util.function.ToIntFunction;
 
 @SuppressWarnings("Convert2MethodRef")
@@ -130,7 +133,11 @@ public class BlockBuilderImpl<T extends Block> implements IBlockBuilder<T> {
     }
 
     @Override
+    //#if MC >= 260200
+    //# public IBlockBuilder<T> emissiveRendering(Predicate<BlockState> state) {
+    //#else
     public IBlockBuilder<T> emissiveRendering(BlockBehaviour.StatePredicate state) {
+    //#endif
         this.builder.apply(it -> it.emissiveRendering(state));
         return this;
     }

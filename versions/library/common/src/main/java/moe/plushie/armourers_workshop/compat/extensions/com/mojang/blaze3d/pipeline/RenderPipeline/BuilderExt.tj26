@@ -9,7 +9,7 @@ import java.util.Optional;
 import manifold.ext.rt.api.Extension;
 import manifold.ext.rt.api.ThisClass;
 
-@Available("[26, )")
+@Available("[26, 26.2)")
 @Extension
 public class BuilderExt {
 

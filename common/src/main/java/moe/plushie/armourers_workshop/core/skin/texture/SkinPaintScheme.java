@@ -61,6 +61,15 @@ public class SkinPaintScheme implements IDataSerializable.Immutable {
         return scheme;
     }
 
+    /** Capture the referenced dye layers too, before sharing a scheme with a mesh worker. */
+    public SkinPaintScheme snapshot() {
+        var scheme = copy();
+        if (reference != null) {
+            scheme.reference = reference.snapshot();
+        }
+        return scheme;
+    }
+
     public boolean isEmpty() {
         if (this == EMPTY) {
             return true;

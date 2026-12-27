@@ -67,19 +67,25 @@ public class AbstractEntityGuiElement extends EntityGuiElement implements Abstra
         quaternion.multiply(quaternion2);
 
         poseStack.pushPose();
-        poseStack.translate(tx, ty, 50.0f);
-        poseStack.multiply(OpenMatrix4f.createScaleMatrix(scale, scale, -scale));
-        //poseStack.translate(0, center, 0);
-        poseStack.rotate(quaternion);
-
-        renderEntityInInventory(drawState.renderState, lightmap, overlay, OpenVector3f.ZERO, quaternion2, poseStack, bufferSource);
-
-        poseStack.popPose();
+        try {
+            poseStack.translate(tx, ty, 50.0f);
+            //#if MC >= 260200
+            //# poseStack.scale(scale, scale, -scale);
+            //#else
+            poseStack.multiply(OpenMatrix4f.createScaleMatrix(scale, scale, -scale));
+            //#endif
+            poseStack.rotate(quaternion);
+            renderEntityInInventory(drawState.renderState, lightmap, overlay, OpenVector3f.ZERO, quaternion2, poseStack, bufferSource);
+        } finally {
+            poseStack.popPose();
+        }
     }
 
     private static class DrawState<T extends Entity, S extends EntityRenderState> {
 
+        //#if MC < 260200
         private static final IdentityHashMap<EntityRenderer<?, ?>, EntityRenderState> POOL = new IdentityHashMap<>();
+        //#endif
 
         private final T entity;
         private final S renderState;
@@ -88,7 +94,12 @@ public class AbstractEntityGuiElement extends EntityGuiElement implements Abstra
         private DrawState(T entity, EntityRenderer<? super T, S> entityRenderer) {
             this.entity = entity;
             this.entityRenderer = entityRenderer;
+            //#if MC >= 260200
+            //# // Deferred previews of the same entity type must retain distinct snapshots.
+            //# this.renderState = entityRenderer.createRenderState();
+            //#else
             this.renderState = poll();
+            //#endif
         }
 
         public void extract(float f) {
@@ -99,6 +110,7 @@ public class AbstractEntityGuiElement extends EntityGuiElement implements Abstra
             renderState.outlineColor = 0;
         }
 
+        //#if MC < 260200
         private S poll() {
             var renderState = POOL.get(entityRenderer);
             if (renderState == null) {
@@ -108,5 +120,6 @@ public class AbstractEntityGuiElement extends EntityGuiElement implements Abstra
             }
             return Objects.unsafeCast(renderState);
         }
+        //#endif
     }
 }

@@ -19,6 +19,14 @@ public class SmartTextureManager {
 
     protected final IdentityHashMap<Object, SmartTexture> textures = new IdentityHashMap<>();
 
+    //#if MC >= 260200
+    //# private final DeferredTextures deferred = new DeferredTextures();
+
+    //# public void pin(IRenderType renderType) {
+        //# deferred.pin(renderType);
+    //# }
+
+    //#endif
     public static SmartTextureManager getInstance() {
         return INSTANCE;
     }
@@ -28,6 +36,9 @@ public class SmartTextureManager {
 
     public static void stop() {
         // release all registered textures.
+        //#if MC >= 260200
+        //# INSTANCE.deferred.clear();
+        //#endif
         INSTANCE.textures.values().forEach(SmartTexture::close);
         INSTANCE.textures.clear();
     }
@@ -61,7 +72,11 @@ public class SmartTextureManager {
 
     protected void uploadTexture(SmartTexture texture) {
         var key = texture.location();
+        //#if MC >= 260200
+        //# DeferredTextures.register(getTextureManager(), key);
+        //#else
         getTextureManager().register(key, AbstractSimpleTexture.create(key));
+        //#endif
         if (ModConfig.Client.enableResourceDebug) {
             ModLog.debug("Registering Texture '{}'", key);
         }

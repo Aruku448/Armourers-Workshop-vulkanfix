@@ -7,7 +7,7 @@ import moe.plushie.armourers_workshop.api.client.IBufferBuilder;
 import moe.plushie.armourers_workshop.api.client.IRenderType;
 import moe.plushie.armourers_workshop.core.client.buffer.MeshData;
 
-@Available("[21, )")
+@Available("[21, 26.2)")
 public class AbstractBufferBuilder extends AbstractVertexConsumer implements IBufferBuilder {
 
     private final ByteBufferBuilder buffers;

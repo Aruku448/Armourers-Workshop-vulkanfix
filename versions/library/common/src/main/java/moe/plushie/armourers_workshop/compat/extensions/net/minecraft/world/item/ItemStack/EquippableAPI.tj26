@@ -6,14 +6,30 @@ import moe.plushie.armourers_workshop.core.utils.OpenEquipmentSlot;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
 
+//#if MC < 260200
 import manifold.ext.rt.api.Extension;
 import manifold.ext.rt.api.This;
+//#endif
 
 @Available("[26, )")
+//#if MC >= 260200
+//# public final class EquippableAPI {
+
+    //# private EquippableAPI() {
+    //# }
+
+    //# public static OpenEquipmentSlot getEquipmentSlot(ItemStack itemStack) {
+        //# // NeoForge exposes an optional override. Vanilla equipment normally uses the component.
+        //# var override = itemStack.getEquipmentSlot();
+        //# if (override != null) {
+            //# return AbstractEquipmentSlot.wrap(override);
+        //# }
+//#else
 @Extension
 public class EquippableAPI {
 
     public static OpenEquipmentSlot getEquipmentSlot(@This ItemStack itemStack) {
+//#endif
         var equippable = itemStack.get(DataComponents.EQUIPPABLE);
         if (equippable != null) {
             return AbstractEquipmentSlot.wrap(equippable.slot());

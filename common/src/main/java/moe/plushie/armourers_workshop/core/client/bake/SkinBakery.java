@@ -31,21 +31,31 @@ import java.util.function.BiFunction;
 @OnlyIn(Dist.CLIENT)
 public final class SkinBakery implements ISkinLibraryListener {
 
+    //#if MC >= 260200
+    //# // A cleaner created for the stopped bakery keeps the NeoForge client alive after shutdown.
+    //# private static final SkinBakery EMPTY = new SkinBakery(false);
+    //#else
     private static final SkinBakery EMPTY = new SkinBakery();
+    //#endif
     private static SkinBakery BAKERY;
 
     private final ArrayList<IBakeListener> listeners = new ArrayList<>();
-    private final DataTransformer<String, BakedSkin, Skin> manager = new DataTransformer.Builder<String, BakedSkin, Skin>()
-            .thread("AW-SKIN-BK", Thread.MIN_PRIORITY)
-            .loadCount(ModConfig.Client.modelBakingThreadCount)
-            .transformCount(ModConfig.Client.modelBakingThreadCount)
-            .loader(this::loadSkin0)
-            .transformer(this::bakeSkin0)
-            .cleaner(Duration.ofSeconds(30), this::invalidateSkin0)
-            .build();
+    private final DataTransformer<String, BakedSkin, Skin> manager;
 
     public SkinBakery() {
-        // nop
+        this(true);
+    }
+
+    private SkinBakery(boolean active) {
+        // The stopped fallback has no owner that could shut down a background cleaner.
+        manager = active ? new DataTransformer.Builder<String, BakedSkin, Skin>()
+                .thread("AW-SKIN-BK", Thread.MIN_PRIORITY)
+                .loadCount(ModConfig.Client.modelBakingThreadCount)
+                .transformCount(ModConfig.Client.modelBakingThreadCount)
+                .loader(this::loadSkin0)
+                .transformer(this::bakeSkin0)
+                .cleaner(Duration.ofSeconds(30), this::invalidateSkin0)
+                .build() : null;
     }
 
     public static SkinBakery getInstance() {
@@ -91,7 +101,7 @@ public final class SkinBakery implements ISkinLibraryListener {
 
     @Nullable
     public BakedSkin getSkin(String identifier) {
-        if (identifier.isEmpty()) {
+        if (manager == null || identifier.isEmpty()) {
             return null;
         }
         var pair = manager.get(identifier);
@@ -103,7 +113,7 @@ public final class SkinBakery implements ISkinLibraryListener {
 
     @Nullable
     public BakedSkin loadSkin(Ticket<String> ticket) {
-        if (ticket.get().isEmpty()) {
+        if (manager == null || ticket.get().isEmpty()) {
             return null;
         }
         var pair = manager.getOrLoad(ticket);
@@ -114,6 +124,10 @@ public final class SkinBakery implements ISkinLibraryListener {
     }
 
     public void loadSkin(Ticket<String> ticket, IResultHandler<BakedSkin> handler) {
+        if (manager == null) {
+            handler.abort(new IllegalStateException("Skin bakery is stopped"));
+            return;
+        }
         manager.load(ticket, handler);
     }
 
@@ -128,6 +142,7 @@ public final class SkinBakery implements ISkinLibraryListener {
 
     @Override
     public void libraryDidChanges(ISkinLibrary library, ISkinLibrary.Difference difference) {
+        if (manager == null) return;
         RenderSystem.recordRenderCall(() -> {
             difference.removedChanges().forEach(it -> invalidateSkin0(it.skinIdentifier()));
             difference.updatedChanges().forEach(it -> invalidateSkin0(it.getKey().skinIdentifier()));

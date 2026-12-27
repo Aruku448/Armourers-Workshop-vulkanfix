@@ -10,6 +10,9 @@ import moe.plushie.armourers_workshop.init.environment.EnvironmentExecutor;
 import moe.plushie.armourers_workshop.init.environment.EnvironmentType;
 import moe.plushie.armourers_workshop.init.registry.Registries;
 import net.minecraft.client.renderer.GameRenderer;
+//#if MC >= 260200
+//# import net.minecraft.tags.TagKey;
+//#endif
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.block.Block;
@@ -51,7 +54,11 @@ public class EntityTypeBuilderImpl<T extends Entity> implements IEntityTypeBuild
     }
 
     @Override
+    //#if MC >= 260200
+    //# public IEntityTypeBuilder<T> specificSpawnBlocks(TagKey<Block> blocks) {
+    //#else
     public IEntityTypeBuilder<T> specificSpawnBlocks(Block... blocks) {
+    //#endif
         this.builder.apply(it -> it.immuneTo(blocks));
         return this;
     }

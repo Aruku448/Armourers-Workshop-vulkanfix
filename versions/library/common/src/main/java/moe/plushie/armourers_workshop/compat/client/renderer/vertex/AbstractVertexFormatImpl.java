@@ -5,7 +5,7 @@ import moe.plushie.armourers_workshop.api.annotation.Available;
 import moe.plushie.armourers_workshop.api.client.IVertexFormat;
 import moe.plushie.armourers_workshop.core.utils.FastMapper;
 
-@Available("[18, )")
+@Available("[18, 26.2)")
 public abstract class AbstractVertexFormatImpl implements IVertexFormat {
 
     protected static final FastMapper<Mode, VertexFormat.Mode> MODE_MAPPER = FastMapper.builder(Mode.LINES, VertexFormat.Mode.LINES, it -> {
