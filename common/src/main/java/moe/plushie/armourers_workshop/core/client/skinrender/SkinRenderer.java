@@ -25,10 +25,7 @@ public class SkinRenderer {
             }
             poseStack.pushPose();
             jointTransform.apply(poseStack);
-            part.transform().apply(poseStack);
-            context.draw(SkinPartElement.newInstance(part, skin, scheme, context));
-            renderChild(part, skin, scheme, part.isVisible(), context);
-            renderDebugger(part, skin, part.isVisible(), context);
+            renderPart(part, skin, scheme, true, context);
             poseStack.popPose();
         }
         if (ModDebugger.skinBounds) {
@@ -44,16 +41,18 @@ public class SkinRenderer {
         return getRenderCount(skin);
     }
 
-    private static void renderChild(BakedSkinPart parentPart, BakedSkin skin, SkinPaintScheme scheme, boolean isVisible, ConcurrentRenderingContext context) {
+    private static void renderPart(BakedSkinPart part, BakedSkin skin, SkinPaintScheme scheme, boolean parentVisible, ConcurrentRenderingContext context) {
         var poseStack = context.ctm();
-        for (var part : parentPart.children()) {
+        part.transform().apply(poseStack);
+        // Traverse hidden stages too so their animated children can compile before the first visible frame.
+        boolean visible = parentVisible && part.isVisible();
+        context.draw(SkinPartElement.newInstance(part, skin, scheme, context, visible));
+        for (var child : part.children()) {
             poseStack.pushPose();
-            part.transform().apply(poseStack);
-            context.draw(SkinPartElement.newInstance(part, skin, scheme, context));
-            renderChild(part, skin, scheme, isVisible, context);
-            renderDebugger(part, skin, isVisible, context);
+            renderPart(child, skin, scheme, visible, context);
             poseStack.popPose();
         }
+        renderDebugger(part, skin, visible, context);
     }
 
     private static void renderDebugger(BakedSkinPart part, BakedSkin skin, boolean isVisible, ConcurrentRenderingContext context) {

@@ -55,9 +55,12 @@ public final class AnimatedHat {
     }
 
     static SkinAnimationData idle(String bone, float x, float y, float z) {
-        var motion = new SkinAnimationData.Animator(bone, 0,
+        return new SkinAnimationData("idle", 2, SkinAnimationData.Loop.LOOP, List.of(motion(bone, x, y, z)));
+    }
+
+    static SkinAnimationData.Animator motion(String bone, float x, float y, float z) {
+        return new SkinAnimationData.Animator(bone, 0,
                 List.of(position(0, -x, -y, -z), position(1, x, y, z), position(2, -x, -y, -z)));
-        return new SkinAnimationData("idle", 2, SkinAnimationData.Loop.LOOP, List.of(motion));
     }
 
     private static SkinAnimationData.Keyframe position(float time, float x, float y, float z) {

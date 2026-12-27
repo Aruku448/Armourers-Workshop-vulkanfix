@@ -19,11 +19,11 @@ import net.neoforged.neoforge.client.submit.RenderPhaseKeys;
 import org.jetbrains.annotations.Nullable;
 
 public record SkinPartElement(BakedSkinPart part, SkinPaintScheme scheme, int light, int overlay,
-                              int outlineColor, float priority) implements IGraphicsElement, AbstractGraphicsRenderable {
+                              int outlineColor, float priority, boolean visible) implements IGraphicsElement, AbstractGraphicsRenderable {
 
-    public static SkinPartElement newInstance(BakedSkinPart part, BakedSkin skin, SkinPaintScheme scheme, ConcurrentRenderingContext context) {
+    public static SkinPartElement newInstance(BakedSkinPart part, BakedSkin skin, SkinPaintScheme scheme, ConcurrentRenderingContext context, boolean visible) {
         return new SkinPartElement(part, scheme, context.lightmap(), context.overlay(), context.outlineColor(),
-                part.renderPolygonOffset() + context.itemSource().renderPriority());
+                part.renderPolygonOffset() + context.itemSource().renderPriority(), visible);
     }
 
     public static void clearCache() {
@@ -33,7 +33,7 @@ public record SkinPartElement(BakedSkinPart part, SkinPaintScheme scheme, int li
     @Override
     public void render(PoseStack stack, SubmitNodeCollector collector, @Nullable CameraRenderState camera) {
         var requirements = part.requirements(scheme);
-        if (!part.isVisible()) {
+        if (!visible) {
             // Compile alternate poses (e.g. bow draw stages) before the first frame that needs them.
             // Keep the mesh on the CPU until a visible draw requests the upload.
             part.quads().forEach((type, quads) -> SkinMeshCache.request(part, type, requirements, scheme, quads));

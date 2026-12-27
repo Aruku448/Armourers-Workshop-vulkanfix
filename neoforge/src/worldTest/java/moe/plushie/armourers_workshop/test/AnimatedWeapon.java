@@ -10,6 +10,7 @@ import moe.plushie.armourers_workshop.core.skin.SkinDescriptor;
 import moe.plushie.armourers_workshop.core.skin.SkinLoader;
 import moe.plushie.armourers_workshop.core.skin.SkinMarker;
 import moe.plushie.armourers_workshop.core.skin.SkinTypes;
+import moe.plushie.armourers_workshop.core.skin.animation.SkinAnimationData;
 import moe.plushie.armourers_workshop.core.skin.geometry.SkinGeometryTypes;
 import moe.plushie.armourers_workshop.core.skin.geometry.collection.SkinGeometrySetV1;
 import moe.plushie.armourers_workshop.core.skin.part.SkinPart;
@@ -38,7 +39,8 @@ public final class AnimatedWeapon {
     public static final String BONE = "Gem";
     public static final int BLADE = 0xff305cff;
     public static final int GEM = 0xffff7200;
-    public static final List<Integer> BOW_COLORS = List.of(0xff00ff50, 0xffff3040, 0xffa040ff, 0xff20a0ff);
+    public static final List<Integer> BOW_COLORS = List.of(0xff00ff50, 0xffff3040, 0xffa040ff, 0xff20a0ff,
+            0xffff8080, 0xffff9400, 0xff60ffb0, 0xffe030ff);
 
     private AnimatedWeapon() {
     }
@@ -89,11 +91,20 @@ public final class AnimatedWeapon {
     public static ItemStack createBow(ServerPlayer player) {
         var types = List.of(SkinPartTypes.ITEM_BOW0, SkinPartTypes.ITEM_BOW1, SkinPartTypes.ITEM_BOW2, SkinPartTypes.ITEM_BOW3);
         var frames = new ArrayList<SkinPart>();
+        var animators = new ArrayList<SkinAnimationData.Animator>();
         for (int i = 0; i < types.size(); i++) {
             // Separate the stages vertically so a second visible frame cannot hide behind the first.
             int y = -14 + 4 * i;
             var marker = new SkinMarker((byte) 0, (byte) (y + 1), (byte) -10, (byte) (OpenDirection.NORTH.get3DDataValue() + 1));
+            String bone = "Bow gem " + i;
+            animators.add(AnimatedHat.motion(bone, 1, 0, 0));
+            var gem = new SkinPart.Builder(SkinPartTypes.ADVANCED)
+                    .name(bone)
+                    .geometries(rowsAt(6, BOW_COLORS.get(4 + i), y, -10, 2, 2))
+                    .build();
             frames.add(new SkinPart.Builder(types.get(i))
+                    .name("Bow stage " + i)
+                    .children(List.of(gem))
                     .markers(List.of(marker))
                     .geometries(rows(BOW_COLORS.get(i), y, -10, 4, 6, 4))
                     .build());
@@ -104,8 +115,9 @@ public final class AnimatedWeapon {
                 .version(SkinSerializer.Versions.LATEST)
                 .properties(properties)
                 .parts(frames)
+                .animations(List.of(new SkinAnimationData("idle", 2, SkinAnimationData.Loop.LOOP, animators)))
                 .build();
-        return bind(player, Items.BOW, skin);
+        return bind(player, Items.BOW, AnimatedHat.roundTrip(skin));
     }
 
     private static ItemStack bind(ServerPlayer player, Item item, Skin skin) {
@@ -129,6 +141,10 @@ public final class AnimatedWeapon {
     }
 
     private static SkinGeometrySetV1 rows(int color, int y, int z, int... widths) {
+        return rowsAt(0, color, y, z, widths);
+    }
+
+    private static SkinGeometrySetV1 rowsAt(int offsetX, int color, int y, int z, int... widths) {
         var cubes = new SkinGeometrySetV1(Arrays.stream(widths).sum());
         var paint = SkinPaintColor.of(color);
         int index = 0;
@@ -136,7 +152,7 @@ public final class AnimatedWeapon {
             for (int x = 0; x < width; ++x) {
                 var cube = cubes.get(index++);
                 cube.setType(SkinGeometryTypes.BLOCK_GLOWING);
-                cube.setBoundingBox(new OpenRectangle3f(x - width / 2, y, z, 1, 1, 1));
+                cube.setBoundingBox(new OpenRectangle3f(offsetX + x - width / 2, y, z, 1, 1, 1));
                 for (var face : OpenDirection.values()) cube.setPaintColor(face, paint);
             }
             ++y;

@@ -44,17 +44,19 @@ public class SkinPartElement implements IGraphicsElement {
     private BakedSkin skin;
     private SkinPaintScheme scheme;
 
+    private boolean visible;
     private int lightmap;
     private int overlay;
 
     private int outlineColor;
     private float renderPriority;
 
-    public static SkinPartElement newInstance(BakedSkinPart part, BakedSkin skin, SkinPaintScheme scheme, ConcurrentRenderingContext context) {
+    public static SkinPartElement newInstance(BakedSkinPart part, BakedSkin skin, SkinPaintScheme scheme, ConcurrentRenderingContext context, boolean visible) {
         var that = POOL.alloc();
         that.part = part;
         that.skin = skin;
         that.scheme = scheme;
+        that.visible = visible;
         that.lightmap = context.lightmap();
         that.overlay = context.overlay();
         that.outlineColor = context.outlineColor();
@@ -71,7 +73,7 @@ public class SkinPartElement implements IGraphicsElement {
     public void prepare(IGraphicsContext context) {
         // submit skin vertex without vbo when debug render mode.
         if (ModDebugger.withoutVBO) {
-            submitWithoutVBO(context);
+            if (visible) submitWithoutVBO(context);
             return;
         }
         // submit skin vertex without async vbo when debug render mode.
@@ -89,9 +91,9 @@ public class SkinPartElement implements IGraphicsElement {
     private void submitWithVBO(IGraphicsContext context) {
         var collector = Collector.newInstance(COMPILER, PIPELINE);
         collector.prepare(context);
-        collector.draw(part, skin, scheme, lightmap, overlay, false, outlineColor, renderPriority);
+        collector.draw(this, false);
         if (shouldRenderOutline()) {
-            collector.draw(part, skin, scheme, lightmap, overlay, true, outlineColor, renderPriority);
+            collector.draw(this, true);
         }
         collector.submit(context);
     }
@@ -166,19 +168,19 @@ public class SkinPartElement implements IGraphicsElement {
             usingTypes.clear();
         }
 
-        public void draw(BakedSkinPart part, BakedSkin skin, SkinPaintScheme scheme, int lightmap, int overlay, boolean isOutline, int outlineColor, float renderPriority) {
+        public void draw(SkinPartElement element, boolean isOutline) {
             // we need to compile the skin part, but not render when part invisible.
-            var group = compiler.compile(part, skin, scheme, isOutline);
-            if (group == null || group.isEmpty() || !part.isVisible()) {
+            var group = compiler.compile(element.part, element.skin, element.scheme, isOutline);
+            if (group == null || group.isEmpty() || !element.visible) {
                 return;
             }
             // append all task into pipeline.
             for (var pass : group.passes()) {
                 // skip outline task, when not enable.
-                if ((outlineColor & 0xff000000) == 0 && pass.isOutline()) {
+                if (!element.shouldRenderOutline() && pass.isOutline()) {
                     continue;
                 }
-                pipeline.submit(pass, lightmap, overlay, outlineColor, renderPriority, pose);
+                pipeline.submit(pass, element.lightmap, element.overlay, element.outlineColor, element.renderPriority, pose);
                 usingTypes.add(pass.renderType());
             }
         }

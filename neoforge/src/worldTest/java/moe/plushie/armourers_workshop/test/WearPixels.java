@@ -26,7 +26,7 @@ final class WearPixels {
 
         boolean matches(int[] pixels) {
             for (int i = 0; i < pixels.length; i++) {
-                if ((pixels[i] >= 100) != (i == stage())) return false;
+                if ((pixels[i] >= 100) != (i % 4 == stage())) return false;
             }
             return true;
         }
@@ -122,7 +122,7 @@ final class WearPixels {
     }
 
     private void checkBowFrames() {
-        var rows = new StringBuilder("frame,use_tick,expected_stage,idle,draw1,draw2,draw3,ok\n");
+        var rows = new StringBuilder("frame,use_tick,expected_stage,idle,draw1,draw2,draw3,gem0,gem1,gem2,gem3,ok\n");
         var errors = new ArrayList<String>();
         var transitions = new ArrayList<Integer>();
         for (int i = 0; i < bows.size(); i++) {

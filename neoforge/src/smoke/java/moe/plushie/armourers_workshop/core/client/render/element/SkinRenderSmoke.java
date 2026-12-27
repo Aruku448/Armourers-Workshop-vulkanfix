@@ -86,7 +86,7 @@ public final class SkinRenderSmoke {
         try {
             for (var part : PARTS) {
                 part.setShouldRender(false);
-                new SkinPartElement(part, SkinPaintScheme.EMPTY, 0xf000f0, 0xa0000, 0xff33aaff, 1).render(pose, storage, null);
+                new SkinPartElement(part, SkinPaintScheme.EMPTY, 0xf000f0, 0xa0000, 0xff33aaff, 1, part.isVisible()).render(pose, storage, null);
             }
         } finally {
             SkinFrameStats.active = null;
@@ -144,7 +144,7 @@ public final class SkinRenderSmoke {
                     var part = PARTS.getFirst();
                     var offscreen = new PoseStack();
                     offscreen.translate(-100, 0, -100);
-                    new SkinPartElement(part, SkinPaintScheme.EMPTY, 0xf000f0, 0xa0000, 0, 1).render(offscreen, slot, null);
+                    new SkinPartElement(part, SkinPaintScheme.EMPTY, 0xf000f0, 0xa0000, 0, 1, part.isVisible()).render(offscreen, slot, null);
                     mc.gameRenderer.featureRenderDispatcher().renderAllFeatures(slot);
                 }
             }
@@ -153,7 +153,7 @@ public final class SkinRenderSmoke {
             pose.translate(16, 4, -100);
             pose.scale(32, 24, 24);
             for (var part : PARTS) {
-                var element = new SkinPartElement(part, SkinPaintScheme.EMPTY, 0xf000f0, 0xa0000, 0xff33aaff, 1);
+                var element = new SkinPartElement(part, SkinPaintScheme.EMPTY, 0xf000f0, 0xa0000, 0xff33aaff, 1, part.isVisible());
                 element.render(pose, storage, null);
                 pose.pushPose();
                 pose.translate(0, 1.35f, 0);
