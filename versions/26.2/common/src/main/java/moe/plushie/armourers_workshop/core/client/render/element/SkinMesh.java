@@ -24,7 +24,6 @@ record SkinMesh(GpuBuffer vertices, PrimitiveTopology topology, int indexCount, 
         var centers = translucent && data.vertexCount() > topology.primitiveLength
                 ? centers(data.bytes(), data.format().byteSize(), topology.primitiveLength) : null;
         var vertices = RenderSystem.getDevice().createBuffer(() -> "AW skin vertices", GpuBuffer.USAGE_VERTEX, data.bytes());
-        if (SkinFrameStats.active != null) SkinFrameStats.active.vertexBytes += vertices.size();
         return new SkinMesh(vertices, topology, count, centers);
     }
 

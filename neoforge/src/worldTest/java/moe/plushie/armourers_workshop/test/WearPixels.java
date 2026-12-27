@@ -1,6 +1,7 @@
 package moe.plushie.armourers_workshop.test;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import moe.plushie.armourers_workshop.core.client.render.element.BowMeshes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 
@@ -19,7 +20,7 @@ final class WearPixels {
     private final Map<String, Sample> samples = new HashMap<>();
     private final ArrayList<BowFrame> bows = new ArrayList<>();
 
-    private record BowFrame(int tick, CompletableFuture<int[]> counts) {
+    private record BowFrame(int tick, BowMeshes.Frame meshes, CompletableFuture<int[]> counts) {
         int stage() {
             return tick == 0 ? 0 : tick < 13 ? 1 : tick < 18 ? 2 : 3;
         }
@@ -79,9 +80,9 @@ final class WearPixels {
         System.out.println("AW-WEAR " + name + " " + result);
     }
 
-    void captureBow(Minecraft mc) {
+    void captureBow(Minecraft mc, BowMeshes.Frame meshes) {
         int index = bows.size();
-        var frame = new BowFrame(mc.player.getTicksUsingItem(), new CompletableFuture<>());
+        var frame = new BowFrame(mc.player.getTicksUsingItem(), meshes, new CompletableFuture<>());
         boolean transition = index == 0 || bows.getLast().stage() != frame.stage();
         bows.add(frame);
         Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), image -> {
@@ -122,19 +123,24 @@ final class WearPixels {
     }
 
     private void checkBowFrames() {
-        var rows = new StringBuilder("frame,use_tick,expected_stage,idle,draw1,draw2,draw3,gem0,gem1,gem2,gem3,ok\n");
+        var rows = new StringBuilder("frame,use_tick,expected_stage,idle,draw1,draw2,draw3,gem0,gem1,gem2,gem3,requested,ready,upload_mask,uploaded_so_far,vertex_bytes,ok\n");
         var errors = new ArrayList<String>();
         var transitions = new ArrayList<Integer>();
+        // The resting pair warmed up before capture. Each new stage must upload exactly its two meshes.
+        int expected = 0x11;
         for (int i = 0; i < bows.size(); i++) {
             var frame = bows.get(i);
             int[] counts = frame.counts.join();
             rows.append(i).append(',').append(frame.tick).append(',').append(frame.stage());
             for (int count : counts) rows.append(',').append(count);
-            rows.append(',').append(frame.matches(counts)).append('\n');
+            int previous = expected;
+            expected |= 0x11 << frame.stage();
+            boolean ok = frame.matches(counts) && frame.meshes.matches(previous, expected);
+            rows.append(',').append(frame.meshes.csv()).append(',').append(ok).append('\n');
             if (i == 0 || frame.stage() != bows.get(i - 1).stage()) {
                 transitions.add(frame.tick);
             }
-            if (!frame.matches(counts)) errors.add("frame " + i + " tick " + frame.tick + " " + Arrays.toString(counts));
+            if (!ok) errors.add("frame " + i + " tick " + frame.tick + " " + Arrays.toString(counts) + " " + frame.meshes);
         }
         try {
             Files.writeString(Path.of("captures", "bow-frames.csv"), rows);

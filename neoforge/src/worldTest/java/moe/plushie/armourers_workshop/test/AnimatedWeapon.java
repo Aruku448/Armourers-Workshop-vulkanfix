@@ -39,6 +39,8 @@ public final class AnimatedWeapon {
     public static final String BONE = "Gem";
     public static final int BLADE = 0xff305cff;
     public static final int GEM = 0xffff7200;
+    public static final List<String> BOW_PARTS = List.of("Bow stage 0", "Bow stage 1", "Bow stage 2", "Bow stage 3",
+            "Bow gem 0", "Bow gem 1", "Bow gem 2", "Bow gem 3");
     public static final List<Integer> BOW_COLORS = List.of(0xff00ff50, 0xffff3040, 0xffa040ff, 0xff20a0ff,
             0xffff8080, 0xffff9400, 0xff60ffb0, 0xffe030ff);
 
@@ -96,14 +98,14 @@ public final class AnimatedWeapon {
             // Separate the stages vertically so a second visible frame cannot hide behind the first.
             int y = -14 + 4 * i;
             var marker = new SkinMarker((byte) 0, (byte) (y + 1), (byte) -10, (byte) (OpenDirection.NORTH.get3DDataValue() + 1));
-            String bone = "Bow gem " + i;
+            String bone = BOW_PARTS.get(4 + i);
             animators.add(AnimatedHat.motion(bone, 1, 0, 0));
             var gem = new SkinPart.Builder(SkinPartTypes.ADVANCED)
                     .name(bone)
                     .geometries(rowsAt(6, BOW_COLORS.get(4 + i), y, -10, 2, 2))
                     .build();
             frames.add(new SkinPart.Builder(types.get(i))
-                    .name("Bow stage " + i)
+                    .name(BOW_PARTS.get(i))
                     .children(List.of(gem))
                     .markers(List.of(marker))
                     .geometries(rows(BOW_COLORS.get(i), y, -10, 4, 6, 4))

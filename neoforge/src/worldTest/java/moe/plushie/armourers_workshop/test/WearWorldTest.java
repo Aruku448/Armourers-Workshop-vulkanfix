@@ -2,6 +2,7 @@ package moe.plushie.armourers_workshop.test;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import moe.plushie.armourers_workshop.core.client.other.EntityRenderData;
+import moe.plushie.armourers_workshop.core.client.render.element.BowMeshes;
 import moe.plushie.armourers_workshop.init.ModConfig;
 import moe.plushie.armourers_workshop.init.ModConstants;
 import net.minecraft.client.CameraType;
@@ -48,6 +49,7 @@ public final class WearWorldTest {
     private static boolean started;
     private static boolean returning;
     private static boolean transitioning;
+    private static BowMeshes bowMeshes;
     private static boolean trackingBow;
     private static int lastTick;
 
@@ -73,7 +75,10 @@ public final class WearWorldTest {
         if (!started || mc.gui.screen() != null || mc.player == null || mc.level == null) return;
         int tick = mc.player.tickCount;
         // Capture every rendered frame without waiting for the previous GPU readback.
-        if (trackingBow) pixels.captureBow(mc);
+        if (bowMeshes != null) {
+            var frame = bowMeshes.endFrame();
+            if (trackingBow) pixels.captureBow(mc, frame);
+        }
         if (pending != null) {
             if (!pending.isDone()) return;
             pending.join();
@@ -211,18 +216,20 @@ public final class WearWorldTest {
             HandTransforms.checkExplicit(mc);
             pending = HandTransforms.setPack(mc, false);
         });
-        after(1, () -> server(player -> player.setItemInHand(InteractionHand.MAIN_HAND, AnimatedWeapon.createBow(player))));
-        await("bow skin", () -> mc.player.getMainHandItem().is(Items.BOW) && holdingSkin(mc));
-        after(22, () -> {
-            trackingBow = true;
-            pixels.captureBow(mc);
-            mc.options.keyUse.setDown(true);
+        after(1, () -> {
+            bowMeshes = new BowMeshes();
+            server(player -> player.setItemInHand(InteractionHand.MAIN_HAND, AnimatedWeapon.createBow(player)));
         });
+        await("bow skin", () -> mc.player.getMainHandItem().is(Items.BOW) && holdingSkin(mc));
+        after(21, () -> trackingBow = true);
+        after(1, () -> mc.options.keyUse.setDown(true));
         await("full bow draw", () -> mc.player.getTicksUsingItem() >= 23);
         after(1, () -> mc.options.keyUse.setDown(false));
         await("bow release", () -> !mc.player.isUsingItem());
         after(3, () -> {
             trackingBow = false;
+            bowMeshes.close();
+            bowMeshes = null;
             pending = pixels.verifyBow();
         });
         after(1, () -> server(player -> player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY)));

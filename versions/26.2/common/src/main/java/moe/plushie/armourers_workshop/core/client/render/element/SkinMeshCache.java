@@ -31,13 +31,12 @@ final class SkinMeshCache {
     static Entry request(BakedSkinPart part, IRenderType type, Object requirements, SkinPaintScheme scheme,
                          CompressedList<BakedGeometryFace> quads) {
         var stats = SkinFrameStats.active;
-        if (stats != null) stats.requests++;
         var entry = MESHES.computeIfAbsent(new Key(part, type, requirements), key -> {
             if (stats != null) stats.misses++;
             var paint = scheme.snapshot();
             return new Entry(type.isTranslucent(), CompletableFuture.supplyAsync(() -> compile(key, paint, quads), WORKERS));
         });
-        if (stats != null && !entry.ready()) stats.pending++;
+        if (stats != null) stats.requested(part, entry);
         return entry;
     }
 
@@ -76,7 +75,11 @@ final class SkinMeshCache {
             if (pending != null && pending.isDone()) {
                 try {
                     var data = pending.join();
-                    if (data != null) uploaded = SkinMesh.upload(data, translucent);
+                    if (data != null) {
+                        uploaded = SkinMesh.upload(data, translucent);
+                        var stats = SkinFrameStats.active;
+                        if (stats != null) stats.uploaded(this, uploaded.vertices().size());
+                    }
                 } catch (CompletionException exception) {
                     ModLog.error("Failed to compile skin geometry", exception.getCause());
                 } finally {
