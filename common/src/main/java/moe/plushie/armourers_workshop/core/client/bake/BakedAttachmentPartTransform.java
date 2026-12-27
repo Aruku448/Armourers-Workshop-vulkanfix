@@ -1,5 +1,6 @@
 package moe.plushie.armourers_workshop.core.client.bake;
 
+import moe.plushie.armourers_workshop.api.client.IGraphicsContext;
 import moe.plushie.armourers_workshop.api.core.math.IPoseStack;
 import moe.plushie.armourers_workshop.compat.client.entity.AbstractVehicleUpdater;
 import moe.plushie.armourers_workshop.core.client.other.SceneGraphicsContext;
@@ -12,6 +13,7 @@ import moe.plushie.armourers_workshop.core.skin.attachment.SkinAttachmentType;
 import moe.plushie.armourers_workshop.core.skin.attachment.SkinAttachmentTypes;
 import moe.plushie.armourers_workshop.core.skin.part.SkinPartTypes;
 import moe.plushie.armourers_workshop.init.ModDebugger;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -63,17 +65,35 @@ public class BakedAttachmentPartTransform {
     }
 
     public void setup(EntityRenderState renderState, BakedArmature armature, float partialTick, IPoseStack poseStack) {
+        setup(renderState, armature, partialTick, poseStack, null);
+    }
+
+    void setup(EntityRenderState renderState, BakedArmature armature, float partialTick, IPoseStack poseStack, @Nullable IGraphicsContext context) {
         poseStack.pushPose();
-
-        apply(renderState, armature, partialTick, poseStack);
-
-        if (ModDebugger.attachmentOverride && renderState != MannequinRenderState.getPlaceholder()) {
-            var tesselator = SceneGraphicsContext.tesselator();
-            tesselator.ctm().last().set(poseStack.last());
-            tesselator.draw(ShapeElement.arrow());
+        try {
+            apply(renderState, armature, partialTick, poseStack);
+            var debug = debugContext(renderState, poseStack, context);
+            if (debug != null) {
+                debug.draw(ShapeElement.arrow());
+            }
+        } finally {
+            poseStack.popPose();
         }
+    }
 
-        poseStack.popPose();
+    @Nullable
+    private static IGraphicsContext debugContext(EntityRenderState renderState, IPoseStack poseStack, @Nullable IGraphicsContext context) {
+        if (!ModDebugger.attachmentOverride || renderState == MannequinRenderState.getPlaceholder()) {
+            return null;
+        }
+        //#if MC >= 260200
+        // Only the caller's frame collector is dispatched. Pose-only calls have no draw target.
+        //# return context;
+        //#else
+        var tesselator = SceneGraphicsContext.tesselator();
+        tesselator.ctm().last().set(poseStack.last());
+        return tesselator;
+        //#endif
     }
 
     protected void apply(EntityRenderState renderState, BakedArmature armature, float partialTick, IPoseStack poseStack) {
@@ -97,7 +117,7 @@ public class BakedAttachmentPartTransform {
         }
 
         @Override
-        public void setup(EntityRenderState renderState, BakedArmature armature, float partialTick, IPoseStack poseStack) {
+        void setup(EntityRenderState renderState, BakedArmature armature, float partialTick, IPoseStack poseStack, @Nullable IGraphicsContext context) {
             // theory we still need to compute in gui, but currently it not display in the gui.
             // and it will affect the update in the next frame start.
             if (renderState.shouldRenderInGUI()) {
@@ -111,31 +131,15 @@ public class BakedAttachmentPartTransform {
             // submit vehicle changes into the updater and defer updates.
             AbstractVehicleUpdater.getInstance().submit(renderState);
 
-            if (ModDebugger.attachmentOverride && renderState != MannequinRenderState.getPlaceholder()) {
-                var tesselator = SceneGraphicsContext.tesselator();
-                tesselator.ctm().last().set(poseStack.last());
-                tesselator.ctm().multiply(poseStack1.last().pose());
-                tesselator.ctm().multiply(poseStack1.last().normal());
-                tesselator.draw(ShapeElement.arrow());
-
-//                poseStack.pushPose();
-//                poseStack.setIdentity();
-//                var cameraPos = Minecraft.getInstance().getCameraPosition();
-//                var mat = OpenMatrix4f.createScaleMatrix(1, 1, 1);
-//                mat.rotate(OpenVector3f.YP.rotationDegrees(180 - entity.getViewYRot(partialTick)));
-//                mat.scale(-1, -1, 1);
-//                mat.scale(1.1f, 1.1f, 1.1f);
-//                mat.translate(0, -1.501f, 0);
-//                mat.scale(1 / 16f, 1 / 16f, 1 / 16f);
-//                mat.multiply(poseStack1.last().pose());
-//                var offset = OpenVector3f.ZERO.transforming(mat);
-//                double d0 = OpenMath.lerp(partialTick, renderState.xo, renderState.x) + offset.x() - cameraPos.x();
-//                double d1 = OpenMath.lerp(partialTick, renderState.yo, renderState.y) + offset.y() - cameraPos.y();
-//                double d2 = OpenMath.lerp(partialTick, renderState.zo, renderState.z) + offset.z() - cameraPos.z();
-//                poseStack.translate((float) d0, (float) d1, (float) d2);
-//                ShapeTesselator.vector(0, 0, 0, 2, 2, 2, poseStack, tesselator);
-//                tesselator.endBatch();
-//                poseStack.popPose();
+            var debug = debugContext(renderState, poseStack, context);
+            if (debug != null) {
+                debug.saveGraphicsState();
+                try {
+                    debug.concatenateCTM(poseStack1.last());
+                    debug.draw(ShapeElement.arrow());
+                } finally {
+                    debug.restoreGraphicsState();
+                }
             }
         }
     }

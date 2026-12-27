@@ -134,6 +134,7 @@ public final class WearWorldTest {
 
     private static void exercise(Minecraft mc) {
         after(25, () -> {
+            AttachmentSubmissions.check();
             mc.options.bobView().set(false);
             mc.player.setXRot(0);
             mc.options.mainHand().set(HumanoidArm.RIGHT);

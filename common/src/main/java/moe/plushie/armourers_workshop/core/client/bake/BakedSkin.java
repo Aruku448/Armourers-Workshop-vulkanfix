@@ -239,7 +239,7 @@ public class BakedSkin {
         }));
         // search all locator part, and then a attachment transform.
         BakedAttachmentPartTransform.create(skinParts).forEach(attachmentTransform -> {
-            animationHandler.normal((renderState, skin, armature, context) -> attachmentTransform.setup(renderState, armature, context.partialTick(), context.ctm()));
+            animationHandler.normal((renderState, skin, armature, context) -> attachmentTransform.setup(renderState, armature, context.partialTick(), context.ctm(), context));
         });
         // search all backpack part, and then attach a backpack part transform.
         Collections.filter(skinParts, it -> it.type() == SkinPartTypes.ITEM_BACKPACK).forEach(it -> {
