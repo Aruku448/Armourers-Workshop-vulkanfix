@@ -71,12 +71,12 @@ public class TextureAnimationController {
             return frames;
         }
         if (mode.equals(SkinTextureAnimation.Mode.BACK_AND_FORTH)) {
-            var frames = new OpenMatrix4f[total + total - 2];
+            var frames = new OpenMatrix4f[Math.max(1, total + total - 2)];
             for (var i = 0; i < total; ++i) {
                 frames[i] = _genTextureMatrix(i / (float) total);
             }
-            for (var i = 1; i < total; ++i) {
-                frames[total - i - 1] = _genTextureMatrix(i / (float) total);
+            for (var i = 1; i < total - 1; ++i) {
+                frames[frames.length - i] = frames[i];
             }
             return frames;
         }
