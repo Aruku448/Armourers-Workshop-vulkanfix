@@ -90,8 +90,8 @@ def prepareSources = tasks.register('prepareSources', Sync) {
     targetRoots.each { from it }
     sources.each { base ->
         from(selected.map { it.dir("$base/src/main") }) {
-            // Only assets may override a shared path. Java variants must be exclusive
-            // after @Available and MC preprocessing, or duplicatesStrategy fails the build.
+            // Only assets may override a shared path across roots. The selector has
+            // already renamed same-directory variants before this duplicate check.
             exclude { f -> !f.directory && f.path.startsWith('resources/') && targetRoots.any { new File(it, f.path).isFile() } }
             // The 26.2 feature renderer owns its shader and submits directly to the dispatcher.
             exclude '**/compat/mixin/client/shader/**', '**/compat/client/renderer/shader/**', '**/core/client/shader/**'
