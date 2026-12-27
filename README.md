@@ -26,6 +26,10 @@ Armourer's Workshop is licensed under a [Creative Commons Attribution-NonCommerc
 
 ## Building
 
+For **Minecraft 26.2 with NeoForge**, use JDK 25 and run `./gradlew -p neoforge build` from this checkout. See the [26.2 build and Vulkan checks](neoforge/README.md) for the development client and GPU tests.
+
+### Other targets
+
 1. Clone this repository.
 
 2. Using `gradlew -p versions/1.20.1` command to switch to target version.
