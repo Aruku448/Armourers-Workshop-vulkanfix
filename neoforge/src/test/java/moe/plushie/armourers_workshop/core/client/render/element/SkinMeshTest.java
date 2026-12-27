@@ -22,6 +22,7 @@ public class SkinMeshTest {
         testOrder(PrimitiveTopology.QUADS, new int[]{4,5,6,6,7,4,0,1,2,2,3,0});
 
         compareOrderWithMinecraft();
+        checkSharedDepthBytes();
         checkIndexWidth(16_384, IndexType.SHORT);
         checkIndexWidth(16_385, IndexType.INT);
         var pending = new CompletableFuture<MeshData>();
@@ -64,6 +65,24 @@ public class SkinMeshTest {
                 var sorted = sorter.sort(local, pose, order);
                 check(Arrays.equals(order.sort(transformed), Arrays.copyOf(sorted, n)), "face order changed");
             }
+        }
+    }
+
+    private static void checkSharedDepthBytes() {
+        var sorter = new SkinFaceSorter();
+        var pose = new Matrix4f();
+        var sorting = VertexSorting.ORTHOGRAPHIC_Z;
+        // Reuse scratch across odd, even and zero passes. Include gaps between varying bytes.
+        for (int mask : new int[]{0xff, 0, 0xff00, 0x7f00ff, 0x7fffff, 0x01000000, 0x017fffff}) {
+            var centers = new CompactVectorArray(513);
+            for (int i = 0; i < centers.size(); i++) {
+                int bits = 0x3e000000 | ((i * 0x01030507) & mask);
+                centers.set(i, 0, 0, Float.intBitsToFloat(bits));
+            }
+            var expected = sorting.sort(centers);
+            var actual = sorter.sort(centers, pose, sorting);
+            check(Arrays.equals(expected, Arrays.copyOf(actual, centers.size())),
+                    "unstable depth order for mask " + Integer.toHexString(mask));
         }
     }
 

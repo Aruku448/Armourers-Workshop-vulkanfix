@@ -26,16 +26,20 @@ final class SkinFaceSorter {
             order = new int[n];
             scratch = new int[n];
         }
+        int varying = 0;
         for (int i = 0; i < n; i++) {
             pose.transformPosition(centers.get(i, point));
             float depth = ortho ? -point.z : point.distanceSquared(0, 0, 0);
             // Descending Float.compare order encoded as ascending unsigned bits, including signed zero.
             int bits = Float.floatToIntBits(depth);
             keys[i] = bits ^ (~(bits >> 31) & Integer.MAX_VALUE);
+            varying |= keys[i] ^ keys[0];
             order[i] = i;
         }
         // Stable byte passes preserve the original order of coplanar faces.
         for (int shift = 0; shift < 32; shift += 8) {
+            // A byte shared by the whole mesh cannot change a stable sort.
+            if ((varying & (255 << shift)) == 0) continue;
             Arrays.fill(counts, 0);
             for (int i = 0; i < n; i++) counts[(keys[i] >>> shift) & 255]++;
             int offset = 0;
