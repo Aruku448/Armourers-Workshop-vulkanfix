@@ -2,6 +2,9 @@ package moe.plushie.armourers_workshop.compat.forge.event.client;
 
 import moe.plushie.armourers_workshop.api.annotation.Available;
 import moe.plushie.armourers_workshop.api.registry.IEventHandler;
+//#if MC >= 260200
+//# import moe.plushie.armourers_workshop.compat.client.item.AbstractItemProperties;
+//#endif
 import moe.plushie.armourers_workshop.compat.forge.AbstractForgeCommonEventsImpl;
 import moe.plushie.armourers_workshop.init.event.client.RegisterItemPropertyEvent;
 
@@ -10,9 +13,9 @@ public class AbstractForgeRegisterItemPropertyEvent {
 
     public static IEventHandler<RegisterItemPropertyEvent> propertyFactory() {
         return AbstractForgeCommonEventsImpl.FML_LOAD_COMPLETE.map(event -> (registryName, item, property) -> {
-            // forward
-            // TODO: NO IMPL - 26.1
-//            ItemProperties.register(item, registryName.toLocation(), property::getValue);
+            //#if MC >= 260200
+            //# AbstractItemProperties.register(registryName, item, property);
+            //#endif
         });
     }
 }

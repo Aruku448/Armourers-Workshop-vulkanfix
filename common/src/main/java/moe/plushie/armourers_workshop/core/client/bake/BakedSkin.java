@@ -90,8 +90,11 @@ public class BakedSkin {
     }
 
     public void setupAnim(EntityRenderState renderState, BakedArmature armature, ConcurrentRenderingContext context) {
+        // Measuring an uncached hand pose evaluates the bind pose. Do it before the
+        // animation callbacks write this frame's transforms and part visibility.
+        var pose = itemTransform.prepare(this, context);
         animationHandler.apply(renderState, this, armature, context);
-        itemTransform.apply(renderState, this, armature, context);
+        itemTransform.apply(this, context, pose);
     }
 
     public BakedArmature resolve(EntityRenderState renderState, BakedArmature armature) {

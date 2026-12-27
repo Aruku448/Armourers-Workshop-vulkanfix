@@ -52,6 +52,10 @@ public class SkinItemModelManager {
         DataPackManager.register(DataPackType.CLIENT_RESOURCES, SimpleLoader::new);
     }
 
+    public static boolean shouldFitToHand(OpenItemTransform transform) {
+        return transform instanceof SimpleTransform modelTransform && modelTransform.fitToHand;
+    }
+
     public SkinItemModel getModel(SkinType skinType) {
         return typedItemModels.computeIfAbsent(skinType, it -> {
             var id = ModConstants.key("skin/" + skinType.registryName().path());
@@ -135,17 +139,24 @@ public class SkinItemModelManager {
                 var translation = parseVector3f(value.get("translation"), OpenVector3f.ZERO);
                 var rotation = parseVector3f(value.get("rotation"), OpenVector3f.ZERO);
                 var scale = parseVector3f(value.get("scale"), OpenVector3f.ONE);
-                builder.addTransform(name, new SimpleTransform(translation, rotation, scale));
+                // Keep the opt-in on the selected transform so parent and override models
+                // can supply their own hand poses independently.
+                var fitToHand = value.get("fit_to_hand").boolValue();
+                builder.addTransform(name, new SimpleTransform(translation, rotation, scale, fitToHand));
             });
             object.get("overrides").allValues().forEach(it -> {
                 var model = it.get("model").stringValue();
                 var predicate = new ArrayList<Pair<OpenResourceKey, Number>>();
-                it.get("predicate").entrySet().forEach(entry -> {
-                    // the value only is double.
-                    var name = ModConstants.key(entry.getKey());
-                    var value = entry.getValue().numberValue();
-                    predicate.add(Pair.of(name, value));
-                });
+                for (var entry : it.get("predicate").entrySet()) {
+                    var keyName = entry.getKey();
+                    var name = keyName.contains(":") ? OpenResourceKey.parse(keyName) : ModConstants.key(keyName);
+                    // All predicates must match. Ignoring just the unknown property would
+                    // make an unrelated model override match too many items.
+                    if (getInstance().getProperty(name) == null) {
+                        return;
+                    }
+                    predicate.add(Pair.of(name, entry.getValue().numberValue()));
+                }
                 builder.addOverride(model, predicate);
             });
         }
@@ -244,8 +255,11 @@ public class SkinItemModelManager {
 
     private static class SimpleTransform extends OpenItemTransform {
 
-        public SimpleTransform(OpenVector3f translation, OpenVector3f rotation, OpenVector3f scale) {
+        private final boolean fitToHand;
+
+        public SimpleTransform(OpenVector3f translation, OpenVector3f rotation, OpenVector3f scale, boolean fitToHand) {
             super(scale(translation, new OpenVector3f(-1, -1, 1), OpenVector3f.ZERO), scale(rotation, new OpenVector3f(-1, -1, 1), OpenVector3f.ZERO), optimize(scale, OpenVector3f.ONE));
+            this.fitToHand = fitToHand;
         }
 
         @Override

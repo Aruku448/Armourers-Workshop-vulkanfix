@@ -1,20 +1,47 @@
 package moe.plushie.armourers_workshop.compat.client.item;
 
 import moe.plushie.armourers_workshop.api.annotation.Available;
+//#if MC >= 260200
+//# import moe.plushie.armourers_workshop.api.common.IItemModelProperty;
+//# import net.minecraft.world.entity.LivingEntity;
+//# import net.minecraft.world.item.Item;
+//# import net.minecraft.world.item.Items;
+//# import java.util.Map;
+//# import java.util.concurrent.ConcurrentHashMap;
+//#endif
 import moe.plushie.armourers_workshop.core.client.render.model.SkinItemProperty;
 import moe.plushie.armourers_workshop.core.utils.OpenResourceKey;
 
 @Available("[26, )")
 public class AbstractItemProperties {
 
+    //#if MC >= 260200
+    //# // Keep AW's skin model predicates separate from vanilla's item model dispatch.
+    //# private static final Map<OpenResourceKey, Map<Item, IItemModelProperty>> PROPERTIES = new ConcurrentHashMap<>();
+
+    //# static {
+        //# IItemModelProperty usingItem = (stack, level, owner, seed) ->
+                //# owner != null && owner.isUsingItem() && owner.getUseItem() == stack ? 1 : 0;
+        //# register(OpenResourceKey.withDefaultNamespace("blocking"), Items.SHIELD, usingItem);
+        //# register(OpenResourceKey.withDefaultNamespace("throwing"), Items.TRIDENT, usingItem);
+    //# }
+
+    //# public static void register(OpenResourceKey key, Item item, IItemModelProperty property) {
+        //# PROPERTIES.computeIfAbsent(key, ignored -> new ConcurrentHashMap<>()).put(item, property);
+    //# }
+    //#endif
+
     public static SkinItemProperty getProperty(OpenResourceKey key) {
+        //#if MC < 260200
         var key1 = key.get();
+        //#endif
         return (itemStack, entity, level, flags, displayContext) -> {
-            // TODO: NO IMPL - 26.1
-//            var property = ItemProperties.getProperty(itemStack, location1);
-//            if (property != null) {
-//                return property.call(itemStack, (ClientLevel) level, (LivingEntity) entity, flags);
-//            }
+            //#if MC >= 260200
+            //# var property = PROPERTIES.getOrDefault(key, Map.of()).get(itemStack.getItem());
+            //# if (property != null) {
+                //# return property.getValue(itemStack, level, entity instanceof LivingEntity living ? living : null, flags);
+            //# }
+            //#endif
             return Float.NEGATIVE_INFINITY;
         };
     }

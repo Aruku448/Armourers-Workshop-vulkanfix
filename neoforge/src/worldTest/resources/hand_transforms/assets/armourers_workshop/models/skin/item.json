@@ -1,0 +1,13 @@
+{
+  "parent": "armourers_workshop:skin/wear_parent",
+  "display": {
+    "firstperson_righthand": {
+      "translation": [ 2, -3, -14 ],
+      "scale": [ 0.5, 0.75, 0.25 ]
+    }
+  },
+  "overrides": [
+    { "predicate": { "is_crossbow": 1, "example:unavailable": 1 }, "model": "armourers_workshop:skin/wear_parent" },
+    { "predicate": { "armourers_workshop:is_crossbow": 1 }, "model": "armourers_workshop:skin/wear_crossbow" }
+  ]
+}

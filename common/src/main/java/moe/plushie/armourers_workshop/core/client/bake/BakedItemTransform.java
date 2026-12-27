@@ -14,6 +14,7 @@ import moe.plushie.armourers_workshop.core.client.render.state.EntityRenderState
 import moe.plushie.armourers_workshop.core.math.OpenRectangle3f;
 import moe.plushie.armourers_workshop.core.math.OpenTransform3f;
 import moe.plushie.armourers_workshop.core.skin.SkinType;
+import moe.plushie.armourers_workshop.core.skin.SkinTypes;
 import moe.plushie.armourers_workshop.core.utils.OpenItemDisplayContext;
 import moe.plushie.armourers_workshop.core.utils.OpenItemTransform;
 import moe.plushie.armourers_workshop.core.utils.OpenItemTransforms;
@@ -38,8 +39,7 @@ public abstract class BakedItemTransform {
     public static BakedItemTransform create(List<BakedSkinPart> skinParts, OpenItemTransforms itemTransforms, SkinType skinType) {
         // ..
         if (itemTransforms == null) {
-            var itemModel = SkinItemModelManager.getInstance().getModel(skinType);
-            return new Builtin(itemModel, null);
+            return new Builtin(skinType);
         }
         return create(skinParts, itemTransforms);
     }
@@ -64,14 +64,26 @@ public abstract class BakedItemTransform {
     }
 
     public void apply(EntityRenderState renderState, BakedSkin skin, BakedArmature armature, ConcurrentRenderingContext context) {
+        apply(skin, context, prepare(skin, context));
+    }
 
+    OpenItemTransform prepare(BakedSkin skin, ConcurrentRenderingContext context) {
+        var itemSource = context.itemSource();
+        var itemTransform = resolveItemTransform(itemSource, itemSource.itemModelResolver());
+        if (itemSource.displayContext().isFirstPerson() && itemSource.displayBox() == null
+                && skin.type() == SkinTypes.ITEM && SkinItemModelManager.shouldFitToHand(itemTransform)) {
+            fitFirstPersonItem(skin.renderBounds(), context.ctm());
+        }
+        return itemTransform;
+    }
+
+    void apply(BakedSkin skin, ConcurrentRenderingContext context, OpenItemTransform itemTransform) {
         if (ModDebugger.targetBounds) {
             context.draw(ShapeElement.arrow(0, 0, 0, 16, 16, 16));
             context.draw(ShapeElement.stroke(-8, -8, -8, 16, 16, 16, 0xff00ffff));
         }
 
         var itemSource = context.itemSource();
-        var itemTransform = resolveItemTransform(itemSource, itemSource.itemModelResolver());
         if (itemTransform != OpenItemTransform.NO_TRANSFORM) {
             applyItemTransform(itemTransform, itemSource.displayContext(), context.ctm());
         }
@@ -85,6 +97,16 @@ public abstract class BakedItemTransform {
         if (displayBox != null) {
             applyScaleInBox(itemTransform, itemSource.displayContext(), skin, displayBox, context.ctm());
         }
+    }
+
+    // The default grip sits about 11 voxels in front of the camera. Leave room for
+    // hand motion and the two-voxel item offset, keeping the grip as the pivot.
+    private static void fitFirstPersonItem(OpenRectangle3f bounds, IPoseStack poseStack) {
+        float span = Math.max(bounds.width(), Math.max(bounds.height(), bounds.depth()));
+        if (span <= 24 || bounds.maxZ() <= 8) return;
+        float scale = 24 / span;
+        poseStack.translate(0, 0, Math.min(0, 2 - (bounds.maxZ() + 2) * scale));
+        poseStack.scale(scale, scale, scale);
     }
 
     protected void applyItemTransform(OpenItemTransform itemTransform, OpenItemDisplayContext displayContext, IPoseStack poseStack) {
@@ -108,9 +130,14 @@ public abstract class BakedItemTransform {
         poseStack.translate(-renderBounds.midX(), -renderBounds.midY(), -renderBounds.midZ());
     }
 
+    protected SkinItemModel itemModel() {
+        return itemModel;
+    }
+
     protected SkinItemModel resolveItemModel(SkinItemSource itemSource, SkinItemModelResolver itemModelResolver) {
         // in some cases we need to disable item overrides, users:
         //  Epic Fight Mod (Shield Render)
+        var itemModel = itemModel();
         var itemProperties = itemSource.properties();
         if (itemProperties != null && !itemProperties.isAllowOverrides()) {
             return itemModel;
@@ -129,8 +156,17 @@ public abstract class BakedItemTransform {
 
     private static class Builtin extends BakedItemTransform {
 
-        protected Builtin(SkinItemModel itemModel, OpenTransform3f offsetTransform) {
-            super(itemModel, offsetTransform);
+        private final SkinType skinType;
+
+        protected Builtin(SkinType skinType) {
+            super(null, null);
+            this.skinType = skinType;
+        }
+
+        @Override
+        protected SkinItemModel itemModel() {
+            // Baked skins can outlive a resource pack reload.
+            return SkinItemModelManager.getInstance().getModel(skinType);
         }
     }
 
