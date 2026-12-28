@@ -37,7 +37,8 @@ public class AbstractComposeGuiGraphicsRenderer extends PictureInPictureRenderer
         if (!(collector instanceof SubmitNodeStorage storage)) {
             throw new IllegalArgumentException("AW PiP requires an executable submit storage");
         }
-        // The native PiP transform already includes GUI scale and a bottom-centre translation.
+        // Undo PiP's Z flip before AW applies its own model transforms.
+        stack.scale(1.0f, 1.0f, -1.0f);
         stack.translate((state.x0() - state.x1()) * 0.5f, state.y0() - state.y1(), 0);
         var target = RenderSystem.outputColorTextureOverride;
         var pose = AbstractPoseStack.wrap(stack);

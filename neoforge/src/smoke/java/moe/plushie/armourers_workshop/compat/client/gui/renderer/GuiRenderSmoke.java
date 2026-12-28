@@ -20,6 +20,7 @@ public final class GuiRenderSmoke {
         var mc = Minecraft.getInstance();
         var gui = new GuiRenderState();
         var graphics = new GuiGraphicsExtractor(mc, gui, 0, 0);
+        float[] previewFront = {0, 0, -1, 0};
         AbstractGuiGraphicsRenderer.wrap(graphics, 32, 32, 0, 0, 0, context -> {
             context.fillRect(0, 0, 28, 32, 0xffff0000);
             context.fillRect(28, 0, 32, 32, 0x80ff0000);
@@ -28,6 +29,11 @@ public final class GuiRenderSmoke {
             context.removeClipPath();
             context.fillRect(18, 12, 24, 20, 0xff0000ff);
             context.drawText(new NSString("A"), 25, 20, 0xffffffff);
+            context.draw((pose, buffers) -> {
+                // Entity previews turn model -Z toward the viewer. PiP must preserve that direction.
+                pose.scale(1, 1, -1);
+                pose.last().transformPose(previewFront);
+            });
         });
 
         var image = new CompletableFuture<BufferedImage>();
@@ -38,6 +44,7 @@ public final class GuiRenderSmoke {
         try {
             gui.forEachPictureInPicture(state -> renderer.prepare((AbstractComposeGuiGraphicsState) state, gui,
                     mc.gameRenderer.featureRenderDispatcher(), 2));
+            if (!(previewFront[2] > 0)) throw new AssertionError("PiP preview faces away, Z=" + previewFront[2]);
             var blits = new ArrayList<BlitRenderState>();
             gui.forEachElement(element -> {
                 if (element instanceof BlitRenderState blit) blits.add(blit);

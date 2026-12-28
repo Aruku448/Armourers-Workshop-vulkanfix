@@ -25,7 +25,7 @@ This opt-in run requires a Vulkan device with presentation support. It starts a 
 - Dispatch four extra item slots before the final readback to exercise multiple instance buffers in one frame.
 - Submit five solid poses in mesh order A A B A A followed by two translucent poses. Verify three solid draws, two sorted draws, state reuse and all seven positions before and after resource reload.
 - Hidden parts must request all four meshes without uploading vertices or submitting draws. A resource reload must retire the previous buffer. The two readbacks in `skin-0.png` and `skin-1.png` must have identical pixels.
-- The GUI check reads back a picture-in-picture texture and checks scaled clipping, clip restoration, text and premultiplied alpha.
+- The GUI check verifies that entity previews face the viewer, then reads back the picture-in-picture texture to check scaled clipping, clip restoration, text and premultiplied alpha.
 
 The regular `build` task runs JVM checks without a display.
 
