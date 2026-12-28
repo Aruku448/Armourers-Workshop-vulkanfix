@@ -1,18 +1,18 @@
 package moe.plushie.armourers_workshop.core.client.render.element;
 
+import com.mojang.blaze3d.GpuFormat;
+import com.mojang.blaze3d.IndexType;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import com.mojang.blaze3d.buffers.Std140Builder;
-import com.mojang.blaze3d.pipeline.BindGroupLayout;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.systems.ScissorState;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import moe.plushie.armourers_workshop.init.ModConstants;
-import net.minecraft.client.renderer.DynamicUniformStorage;
 import net.minecraft.client.renderer.feature.FeatureFrameContext;
 import net.minecraft.client.renderer.feature.FeatureRenderer;
 import net.minecraft.client.renderer.feature.FeatureRendererType;
@@ -25,41 +25,43 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
-import net.neoforged.neoforge.client.event.FlipFrameEvent;
 import net.neoforged.neoforge.client.event.RegisterFeatureRenderersEvent;
-import net.neoforged.neoforge.common.NeoForge;
-import org.joml.Matrix4f;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
-import java.util.function.Consumer;
 
 @EventBusSubscriber(modid = ModConstants.MOD_ID, value = Dist.CLIENT)
 public final class SkinFeatureRenderer implements FeatureRenderer<SkinFeatureRenderer.Draw> {
 
     private static final FeatureRendererType<Draw> TYPE = FeatureRendererType.create("armourers_workshop:skin");
-    private static final BindGroupLayout INSTANCE = BindGroupLayout.builder().withUniform("SkinInstance", UniformType.UNIFORM_BUFFER).build();
+    // Six ENTITY attributes plus ten per-instance attributes. Matrices occupy one slot per column.
+    private static final VertexFormat INSTANCE = VertexFormat.builder(1)
+            .addAttribute("SkinPose", GpuFormat.RGBA32_FLOAT, 4)
+            .addAttribute("SkinNormal", GpuFormat.RGB32_FLOAT, 3)
+            .addAttribute("SkinUV", GpuFormat.RGBA32_SINT)
+            .addAttribute("SkinOutline", GpuFormat.RGBA32_FLOAT)
+            .addAttribute("SkinParams", GpuFormat.RG32_FLOAT)
+            .build();
 
     private final Map<RenderPipeline, RenderPipeline> pipelines = new IdentityHashMap<>();
     private final List<List<Batch>> groups = new ArrayList<>();
     private final SkinFaceSorter sorter = new SkinFaceSorter();
     private final ByteBufferBuilder indices = new ByteBufferBuilder(4096);
-    private final Consumer<FlipFrameEvent> flipFrame = this::onFlipFrame;
-    private DynamicUniformStorage<Instance> uniforms;
-    private GpuBuffer sortedIndices;
-    private int indexBytes;
+    private final ByteBufferBuilder instances = new ByteBufferBuilder(4096);
+    private GpuBuffer sortedIndices, instanceBuffer;
+    private Instance lastInstance;
+    private int indexBytes, instanceCount;
 
     @SubscribeEvent
     public static void register(RegisterFeatureRenderersEvent event) {
-        var renderer = new SkinFeatureRenderer();
-        event.register(TYPE, renderer);
-        NeoForge.EVENT_BUS.addListener(FlipFrameEvent.class, renderer.flipFrame);
+        event.register(TYPE, new SkinFeatureRenderer());
     }
 
     @SubscribeEvent
@@ -75,19 +77,19 @@ public final class SkinFeatureRenderer implements FeatureRenderer<SkinFeatureRen
         }
     }
 
-    // Must match the std140 layout in shaders/core/skin.vsh.
-    record Instance(PoseStack.Pose pose, int light, int overlay, int outline, float offset, float priority)
-            implements DynamicUniformStorage.DynamicUniform {
-        static final int SIZE = 2 * 64 + 3 * 16;
+    // Packed vertex data in the same order as INSTANCE and shaders/core/skin.vsh.
+    record Instance(PoseStack.Pose pose, int light, int overlay, int outline, float offset, float priority) {
+        static final int SIZE = INSTANCE.getVertexSize();
 
-        @Override
-        public void write(ByteBuffer buffer) {
-            if (SkinFrameStats.active != null) SkinFrameStats.active.uniformBytes += SIZE;
-            Std140Builder.intoBuffer(buffer)
-                    .putMat4f(pose.pose()).putMat4f(new Matrix4f(pose.normal()))
-                    .putIVec4(light & 65535, light >>> 16, overlay & 65535, overlay >>> 16)
-                    .putVec4((outline >> 16 & 255) / 255f, (outline >> 8 & 255) / 255f, (outline & 255) / 255f, (outline >>> 24) / 255f)
-                    .putVec4(offset, priority, 0, 0);
+        void write(ByteBuffer buffer) {
+            pose.pose().get(buffer);
+            buffer.position(buffer.position() + 16 * Float.BYTES);
+            pose.normal().get(buffer);
+            buffer.position(buffer.position() + 9 * Float.BYTES);
+            buffer.putInt(light & 65535).putInt(light >>> 16).putInt(overlay & 65535).putInt(overlay >>> 16);
+            buffer.putFloat((outline >> 16 & 255) / 255f).putFloat((outline >> 8 & 255) / 255f)
+                    .putFloat((outline & 255) / 255f).putFloat((outline >>> 24) / 255f);
+            buffer.putFloat(offset).putFloat(priority);
         }
     }
 
@@ -97,7 +99,7 @@ public final class SkinFeatureRenderer implements FeatureRenderer<SkinFeatureRen
                 .withColorTargetState(parent.getColorTargetState())
                 .withVertexShader(Identifier.fromNamespaceAndPath(ModConstants.MOD_ID, "core/skin"))
                 .withVertexBinding(0, DefaultVertexFormat.ENTITY)
-                .withBindGroupLayout(INSTANCE);
+                .withVertexBinding(1, INSTANCE);
         if (outline) builder.withShaderDefine("AW_OUTLINE");
         return builder.build();
     }
@@ -106,16 +108,18 @@ public final class SkinFeatureRenderer implements FeatureRenderer<SkinFeatureRen
     public void prepareGroup(FeatureFrameContext context, List<Draw> submits, boolean strictlyOrdered) {
         var group = new ArrayList<Batch>();
         groups.add(group);
+        // The model-view and clip are fixed within this group. Animation lives in each instance.
+        // Reuse material preparation without moving draws across intervening parts.
+        var materials = new IdentityHashMap<RenderType, PreparedRenderType>(8);
         for (var draw : submits) {
             var mesh = draw.entry.prepare();
             if (mesh == null) continue;
 
-            if (uniforms == null) uniforms = new DynamicUniformStorage<>("AW skin instances", Instance.SIZE, 64);
             var type = draw.type;
             // Only join consecutive materials. The dispatcher may have interleaved
             // translucent models with other features in camera-distance order.
             if (group.isEmpty() || group.getLast().type != type) {
-                var state = type.prepare();
+                var state = materials.computeIfAbsent(type, RenderType::prepare);
                 var pipeline = pipelines.computeIfAbsent(state.pipeline(), parent -> pipeline(parent, type.isOutline()));
                 group.add(new Batch(type, pipeline, state, new ArrayList<>()));
             }
@@ -132,12 +136,27 @@ public final class SkinFeatureRenderer implements FeatureRenderer<SkinFeatureRen
                 if (bytes < aligned) buffer.putShort((short) 0);
                 indexBytes += aligned;
             }
-            group.getLast().parts.add(new Part(mesh, uniforms.writeUniform(draw.instance), first));
+            if (!draw.instance.equals(lastInstance)) {
+                draw.instance.write(MemoryUtil.memByteBuffer(instances.reserve(Instance.SIZE), Instance.SIZE));
+                lastInstance = draw.instance;
+                instanceCount++;
+            }
+            group.getLast().parts.add(new Part(mesh, instanceCount - 1, first));
+        }
+        if (SkinFrameStats.active != null) {
+            SkinFrameStats.active.batches += group.size();
+            SkinFrameStats.active.materials += materials.size();
         }
     }
 
     @Override
     public void finishPrepare(FeatureFrameContext context) {
+        if (instanceCount != 0) {
+            try (var data = instances.build()) {
+                if (SkinFrameStats.active != null) SkinFrameStats.active.instanceBytes += data.byteBuffer().remaining();
+                instanceBuffer = RenderSystem.getDevice().createBuffer(() -> "AW skin instances", GpuBuffer.USAGE_VERTEX, data.byteBuffer());
+            }
+        }
         if (indexBytes != 0) {
             try (var data = indices.build()) {
                 if (SkinFrameStats.active != null) SkinFrameStats.active.indexBytes += data.byteBuffer().remaining();
@@ -166,13 +185,14 @@ public final class SkinFeatureRenderer implements FeatureRenderer<SkinFeatureRen
             var encoder = RenderSystem.getDevice().createCommandEncoder();
             try (var pass = encoder.createRenderPass(() -> "AW skin", color, Optional.empty(), target.useDepth ? depth : null, OptionalDouble.empty())) {
                 if (SkinFrameStats.active != null) SkinFrameStats.active.passes++;
-                for (int i = from; i < end; i++) group.get(i).execute(pass, sortedIndices);
+                var bindings = new Bindings(pass, instanceBuffer);
+                for (int i = from; i < end; i++) bindings.draw(group.get(i), sortedIndices, strictlyOrdered);
             }
             from = end;
         }
     }
 
-    private record Part(SkinMesh mesh, GpuBufferSlice instance, int first) {}
+    private record Part(SkinMesh mesh, int instance, int first) {}
 
     private record Batch(RenderType type, RenderPipeline pipeline, PreparedRenderType state, List<Part> parts) {
         void reserveIndices() {
@@ -183,55 +203,122 @@ public final class SkinFeatureRenderer implements FeatureRenderer<SkinFeatureRen
             }
             if (maxCount > 0) RenderSystem.getSequentialBuffer(type.primitiveTopology()).getBuffer(maxCount);
         }
+    }
 
-        void execute(RenderPass pass, GpuBuffer sorted) {
-            var sequential = RenderSystem.getSequentialBuffer(type.primitiveTopology());
-            pass.setPipeline(pipeline);
-            var clip = state.scissorState();
-            if (clip.enabled()) pass.enableScissor(clip.x(), clip.y(), clip.width(), clip.height());
-            else pass.disableScissor();
+    // Bindings belong to a single pass. Changing a pipeline preserves named bindings on both backends.
+    private static final class Bindings {
+        private final RenderPass pass;
+        private final GpuBuffer instances;
+        private final boolean baseInstance;
+        private final SkinFrameStats stats = SkinFrameStats.active;
+        private final Map<String, PreparedRenderType.Texture> textures = new HashMap<>(4);
+        private RenderPipeline pipeline;
+        private ScissorState clip;
+        private GpuBufferSlice transforms;
+        private GpuBuffer vertices, indices;
+        private IndexType indexType;
+
+        Bindings(RenderPass pass, GpuBuffer instances) {
+            this.pass = pass;
+            this.instances = instances;
+            baseInstance = RenderSystem.getDevice().getDeviceInfo().features().nonZeroFirstInstance();
+            if (baseInstance) pass.setVertexBuffer(1, instances.slice());
             RenderSystem.bindDefaultUniforms(pass);
-            pass.setUniform("DynamicTransforms", state.dynamicTransforms());
-            for (var texture : state.textures()) {
-                pass.bindTexture(texture.name(), texture.textureView(), texture.sampler());
+        }
+
+        void draw(Batch batch, GpuBuffer sorted, boolean strictlyOrdered) {
+            if (pipeline != batch.pipeline) {
+                pipeline = batch.pipeline;
+                pass.setPipeline(pipeline);
+                if (stats != null) stats.pipelineBinds++;
             }
-            for (var part : parts) {
+            bindMaterial(batch.state);
+            var sequential = RenderSystem.getSequentialBuffer(batch.type.primitiveTopology());
+            var parts = batch.parts;
+            for (int i = 0; i < parts.size();) {
+                var part = parts.get(i++);
                 var mesh = part.mesh;
                 if (mesh.vertices().isClosed()) continue;
-                var stats = SkinFrameStats.active;
-                if (stats != null) {
-                    stats.draws++;
-                    stats.vertices += (int) (mesh.vertices().size() / DefaultVertexFormat.ENTITY.getVertexSize());
+
+                // Only adjacent instances can share a draw. Sorted faces have pose-specific indices.
+                int count = 1;
+                if (!strictlyOrdered && part.first < 0) {
+                    while (i < parts.size() && parts.get(i).mesh == mesh && parts.get(i).instance == part.instance + count) {
+                        count++;
+                        i++;
+                    }
                 }
-                pass.setUniform("SkinInstance", part.instance);
-                pass.setVertexBuffer(0, mesh.vertices().slice());
-                if (part.first < 0) pass.setIndexBuffer(sequential.getBuffer(mesh.indexCount()), sequential.type());
-                else pass.setIndexBuffer(sorted, mesh.indexType());
-                pass.drawIndexed(mesh.indexCount(), 1, Math.max(part.first, 0), 0, 0);
+                if (!baseInstance) {
+                    // Devices without base-instance support select the records by byte offset.
+                    pass.setVertexBuffer(1, instances.slice((long) part.instance * Instance.SIZE, (long) count * Instance.SIZE));
+                }
+                if (vertices != mesh.vertices()) {
+                    vertices = mesh.vertices();
+                    pass.setVertexBuffer(0, vertices.slice());
+                    if (stats != null) stats.meshBinds++;
+                }
+                var buffer = part.first < 0 ? sequential.getBuffer(mesh.indexCount()) : sorted;
+                var type = part.first < 0 ? sequential.type() : mesh.indexType();
+                if (indices != buffer || indexType != type) {
+                    indices = buffer;
+                    indexType = type;
+                    pass.setIndexBuffer(buffer, type);
+                    if (stats != null) stats.indexBinds++;
+                }
+                pass.drawIndexed(mesh.indexCount(), count, Math.max(part.first, 0), 0, baseInstance ? part.instance : 0);
+                if (stats != null) {
+                    stats.draws += count;
+                    stats.drawCalls++;
+                    stats.vertices += count * (int) (vertices.size() / DefaultVertexFormat.ENTITY.getVertexSize());
+                }
+            }
+        }
+
+        private void bindMaterial(PreparedRenderType state) {
+            if (!sameClip(clip, state.scissorState())) {
+                clip = state.scissorState();
+                if (clip.enabled()) pass.enableScissor(clip.x(), clip.y(), clip.width(), clip.height());
+                else pass.disableScissor();
+                if (stats != null) stats.clipBinds++;
+            }
+            if (!state.dynamicTransforms().equals(transforms)) {
+                transforms = state.dynamicTransforms();
+                pass.setUniform("DynamicTransforms", transforms);
+                if (stats != null) stats.transformBinds++;
+            }
+            for (var texture : state.textures()) {
+                if (!texture.equals(textures.put(texture.name(), texture))) {
+                    pass.bindTexture(texture.name(), texture.textureView(), texture.sampler());
+                    if (stats != null) stats.textureBinds++;
+                }
             }
         }
     }
 
-    @Override
-    public void finishExecute(FeatureFrameContext context) {
-        if (groups.isEmpty()) return;
-        if (sortedIndices != null) sortedIndices.close();
-        sortedIndices = null;
-        indexBytes = 0;
-        groups.clear();
+    static boolean sameClip(ScissorState current, ScissorState next) {
+        if (current == null || current.enabled() != next.enabled()) return false;
+        return !next.enabled() || current.x() == next.x() && current.y() == next.y()
+                && current.width() == next.width() && current.height() == next.height();
     }
 
-    private void onFlipFrame(FlipFrameEvent event) {
-        // Hands, the world and many GUI slots can dispatch before one GPU submit.
-        // Rotating per dispatch could wrap the ring and wait for our own unsent fence.
-        if (uniforms != null) uniforms.endFrame();
+    @Override
+    public void finishExecute(FeatureFrameContext context) {
+        releaseBuffers();
+    }
+
+    private void releaseBuffers() {
+        if (instanceBuffer != null) instanceBuffer.close();
+        if (sortedIndices != null) sortedIndices.close();
+        instanceBuffer = sortedIndices = null;
+        lastInstance = null;
+        instanceCount = indexBytes = 0;
+        groups.clear();
     }
 
     @Override
     public void close() {
-        NeoForge.EVENT_BUS.unregister(flipFrame);
-        if (uniforms != null) uniforms.close();
-        if (sortedIndices != null) sortedIndices.close();
+        releaseBuffers();
+        instances.close();
         indices.close();
         SkinMeshCache.clear();
     }

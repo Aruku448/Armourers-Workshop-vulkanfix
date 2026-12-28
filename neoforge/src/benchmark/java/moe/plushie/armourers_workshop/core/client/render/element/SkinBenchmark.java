@@ -71,8 +71,9 @@ public final class SkinBenchmark {
     private static final ArrayDeque<Scene> scenes = new ArrayDeque<>();
     private static final ArrayDeque<Sample> pending = new ArrayDeque<>();
     private static final StringBuilder rows = new StringBuilder(
-            "scene,target,phase,instances,vertices,draws,passes,requests,misses,pending,vertex_bytes,index_bytes,uniform_bytes,cpu_ns,gpu_ns,frame_ns,interval_ns,vram,gtt,evicted," +
-            "frame_start_ns,thread_cpu_ns,submit_ns,prepare_ns,execute_ns\n");
+            "scene,target,phase,instances,vertices,draws,passes,requests,misses,pending,vertex_bytes,index_bytes,instance_bytes,cpu_ns,gpu_ns,frame_ns,interval_ns,vram,gtt,evicted," +
+            "frame_start_ns,thread_cpu_ns,submit_ns,prepare_ns,execute_ns," +
+            "batches,materials,draw_calls,pipeline_binds,texture_binds,mesh_binds,index_binds,clip_binds,transform_binds\n");
     private static final ScheduledExecutorService sampler =
             Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().daemon().factory());
     private static volatile DrmMemory memory = new DrmMemory(-1, -1, -1);
@@ -330,12 +331,15 @@ public final class SkinBenchmark {
                     .append(',').append(test.items.size()).append(',').append(s.vertices).append(',').append(s.draws)
                     .append(',').append(s.passes).append(',').append(s.requests).append(',').append(s.misses)
                     .append(',').append(s.pending).append(',').append(s.vertexBytes).append(',').append(s.indexBytes)
-                    .append(',').append(s.uniformBytes).append(',').append(t.end - t.begin).append(',').append(gpu)
+                    .append(',').append(s.instanceBytes).append(',').append(t.end - t.begin).append(',').append(gpu)
                     .append(',').append(t.end - t.frameStart).append(',').append(t.interval).append(',').append(m.vram())
                     .append(',').append(m.gtt()).append(',').append(m.evicted())
                     .append(',').append(t.frameStart).append(',').append(t.threadCpu)
                     .append(',').append(t.submitted - t.begin).append(',').append(t.prepared - t.submitted)
-                    .append(',').append(t.end - t.prepared).append('\n');
+                    .append(',').append(t.end - t.prepared)
+                    .append(',').append(s.batches).append(',').append(s.materials).append(',').append(s.drawCalls)
+                    .append(',').append(s.pipelineBinds).append(',').append(s.textureBinds).append(',').append(s.meshBinds)
+                    .append(',').append(s.indexBinds).append(',').append(s.clipBinds).append(',').append(s.transformBinds).append('\n');
         }
     }
 

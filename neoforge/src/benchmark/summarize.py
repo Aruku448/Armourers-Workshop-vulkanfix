@@ -69,8 +69,16 @@ def summarize(key, frames, cold):
     result["passes_per_frame"] = mean(values("passes"))
     requests = sum(values("requests"))
     result["hit_rate"] = 1 - sum(values("misses")) / requests if requests else None
-    for name in ("vertex_bytes", "index_bytes", "uniform_bytes"):
+    for name in ("vertex_bytes", "index_bytes"):
         result[name + "_per_frame"] = mean(values(name))
+    # Older captures used one uniform slice per instance and one draw per part.
+    result["instance_bytes_per_frame"] = mean(
+        frame["instance_bytes"] if "instance_bytes" in frame else frame["uniform_bytes"] for frame in frames)
+    result["draw_calls_per_frame"] = mean(frame.get("draw_calls", frame["draws"]) for frame in frames)
+    for name in ("batches", "materials", "pipeline_binds", "texture_binds", "mesh_binds", "index_binds",
+                 "clip_binds", "transform_binds"):
+        counts = values(name)
+        result[name + "_per_frame"] = mean(counts) if counts else None
     result["max_vertex_bytes_per_frame"] = max(values("vertex_bytes"))
     result["cold_vertex_bytes_per_run"] = mean(cold) if cold else None
     result["gpu_samples"] = len(values("gpu_ns"))

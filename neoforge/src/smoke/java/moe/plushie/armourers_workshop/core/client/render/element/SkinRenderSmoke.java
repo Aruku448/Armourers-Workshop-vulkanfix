@@ -6,6 +6,7 @@ import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import moe.plushie.armourers_workshop.api.client.IRenderType;
 import moe.plushie.armourers_workshop.compat.client.gui.renderer.GuiRenderSmoke;
 import moe.plushie.armourers_workshop.core.client.bake.BakedGeometryQuads;
 import moe.plushie.armourers_workshop.core.client.bake.BakedSkinPart;
@@ -31,6 +32,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.submit.RenderPhaseKeys;
 import org.joml.Vector4f;
 
 import java.io.IOException;
@@ -39,6 +41,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
 
 /** Opt-in client fixture. Uses the real baker, submit phases and GPU, without opening a world. */
@@ -99,6 +102,48 @@ public final class SkinRenderSmoke {
         storage.drainPhases(phase -> { throw new AssertionError("Hidden geometry submitted for drawing"); });
     }
 
+    private record TestPose(int x, int cube) {}
+
+    private static final List<TestPose> POSES = List.of(
+            new TestPose(4, 0), new TestPose(12, 0), new TestPose(20, 1),
+            new TestPose(36, 0), new TestPose(44, 0), new TestPose(52, 2), new TestPose(60, 2));
+
+    // A A B A A must stay in three solid draws. The last two sorted poses need separate indices.
+    private static void checkInstancing(Minecraft mc) {
+        var entries = new IdentityHashMap<IRenderType, SkinMeshCache.Entry>();
+        for (var part : PARTS) {
+            part.quads().forEach((type, faces) ->
+                    entries.put(type, SkinMeshCache.request(part, type, null, SkinPaintScheme.EMPTY, faces)));
+        }
+        var storage = new SubmitNodeStorage();
+        var types = List.of(SkinRenderTypes.BLOCK_FACE_SOLID, SkinRenderTypes.BLOCK_FACE_LIGHTING, SkinRenderTypes.BLOCK_FACE_TRANSLUCENT);
+        for (var sample : POSES) {
+            var type = types.get(sample.cube);
+            var pose = new PoseStack();
+            // The three cubes in the fixture begin at model x = 0, 2 and 4.
+            pose.translate(sample.x - sample.cube * 2 * 4, 30, -90);
+            pose.scale(4, 4, 4);
+            var instance = new SkinFeatureRenderer.Instance(pose.last(), 0xf000f0, 0xa0000, 0, 0, 1);
+            var draw = new SkinFeatureRenderer.Draw(entries.get(type), type.get(), instance, sample.x);
+            if (type.isTranslucent()) storage.order(0).submitSpecial(RenderPhaseKeys.TRANSLUCENT_MODELS, draw);
+            else storage.order(0).submitSpecial(RenderPhaseKeys.SOLID, draw);
+        }
+        var stats = new SkinFrameStats();
+        SkinFrameStats.active = stats;
+        try {
+            mc.gameRenderer.featureRenderDispatcher().renderAllFeatures(storage);
+        } finally {
+            SkinFrameStats.active = null;
+        }
+        if (stats.draws != 7 || stats.drawCalls != 5 || stats.passes != 2 || stats.batches != 4 || stats.materials != 3
+                || stats.indexBinds != 2 || stats.clipBinds != 2 || stats.instanceBytes != 7 * SkinFeatureRenderer.Instance.SIZE) {
+            throw new AssertionError("Unexpected instance submission: " + stats.draws + " parts, " + stats.drawCalls
+                    + " calls, " + stats.passes + " passes, " + stats.batches + " batches, " + stats.materials
+                    + " materials, " + stats.indexBinds + " index binds, " + stats.clipBinds + " clip binds, "
+                    + stats.instanceBytes + " instance bytes");
+        }
+    }
+
     @SubscribeEvent
     public static void draw(RenderFrameEvent.Post event) {
         var mc = Minecraft.getInstance();
@@ -137,7 +182,7 @@ public final class SkinRenderSmoke {
             RenderSystem.outputDepthTextureOverride = target.getDepthTextureView();
             mc.gameRenderer.lighting().setupFor(Lighting.Entry.ENTITY_IN_UI);
             // World, hands and GUI item slots can each dispatch before a single GPU submit.
-            // Exceed the three uniform ring slots and verify the last draw by readback.
+            // Earlier dispatches must not overwrite the instance data used by the final draw.
             if (frame == 16) {
                 for (int i = 0; i < 4; i++) {
                     var slot = new SubmitNodeStorage();
@@ -168,6 +213,7 @@ public final class SkinRenderSmoke {
                     prepared.executeOutline();
                 }
             }
+            if (frame == 16) checkInstancing(mc);
             for (var part : PARTS) {
                 part.quads().forEach((type, faces) -> {
                     if (type != SkinRenderTypes.BLOCK_FACE_SOLID) return;
@@ -198,6 +244,12 @@ public final class SkinRenderSmoke {
             Screenshot.takeScreenshot(target, image -> {
                 try (image) {
                     image.writeToFile(Path.of("skin-" + round + ".png"));
+                    for (var sample : POSES) {
+                        int expected = image.getPixel(32 + 64 * sample.cube, 16);
+                        if (image.getPixel(sample.x + 2, 32) != expected) throw new AssertionError("Wrong material or pose at " + sample.x);
+                        if ((image.getPixel(sample.x + 5, 32) & 0xffffff) != 0) throw new AssertionError("Unexpected instance after " + sample.x);
+                    }
+                    System.out.println("PASS: seven skin poses in five draws, including two ordered translucent poses");
                     if (round == 0) beforeReload = image.getPixels();
                     else if (!java.util.Arrays.equals(beforeReload, image.getPixels())) throw new AssertionError("Changed after reload");
                     for (int i = 0; i < 4; i++) {

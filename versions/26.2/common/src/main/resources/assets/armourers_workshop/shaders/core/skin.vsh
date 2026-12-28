@@ -3,20 +3,19 @@
 #moj_import <minecraft:dynamictransforms.glsl>
 #moj_import <minecraft:projection.glsl>
 
-layout(std140) uniform SkinInstance {
-    mat4 SkinPose;
-    mat4 SkinNormal;
-    ivec4 SkinUV;
-    vec4 SkinOutline;
-    vec4 SkinParams;
-};
-
 in vec3 Position;
 in vec4 Color;
 in vec2 UV0;
 in ivec2 UV1;
 in ivec2 UV2;
 in vec3 Normal;
+
+in mat4 SkinPose;
+in mat3 SkinNormal;
+in ivec4 SkinUV;
+in vec4 SkinOutline;
+in vec2 SkinParams;
+
 out vec2 texCoord0;
 
 #ifdef AW_OUTLINE
@@ -62,7 +61,7 @@ void main() {
 #ifndef EMISSIVE
     lightMapColor = sample_lightmap(Sampler2, SkinUV.xy);
 #endif
-    vec3 normal = mat3(SkinNormal) * Normal;
+    vec3 normal = SkinNormal * Normal;
     normal *= inversesqrt(max(dot(normal, normal), 1e-12));
 #ifdef PER_FACE_LIGHTING
     vec2 lighting = minecraft_compute_light(Light0_Direction, Light1_Direction, normal);

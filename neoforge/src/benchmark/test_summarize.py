@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from summarize import read_frames, read_samples
+from summarize import read_frames, read_samples, summarize
 
 
 class FrameTimingTest(unittest.TestCase):
@@ -37,6 +37,16 @@ class FrameTimingTest(unittest.TestCase):
             self.assertEqual(2, result["interval_samples"])
             self.assertEqual(7 / 1_000_000, result["interval_p95_ms"])
             self.assertEqual(18, result["cold_vertex_bytes_per_run"])
+
+    def test_instanced_draws_keep_the_same_geometry_load_as_legacy_draws(self):
+        old = dict(instances=2, vertices=8, draws=2, passes=1, requests=2, misses=0,
+                   vertex_bytes=0, index_bytes=0, uniform_bytes=352)
+        new = dict(old, uniform_bytes=0, instance_bytes=280, draw_calls=1, pipeline_binds=1)
+        result = summarize(("test", 8), [old, new], [])
+        self.assertEqual(2, result["draws"])
+        self.assertEqual(1.5, result["draw_calls_per_frame"])
+        self.assertEqual(316, result["instance_bytes_per_frame"])
+        self.assertEqual(1, result["pipeline_binds_per_frame"])
 
     def test_an_interval_may_end_before_a_gap_but_cannot_overlap_the_next_frame(self):
         header = "frame_start_ns,frame_ns,interval_ns\n"

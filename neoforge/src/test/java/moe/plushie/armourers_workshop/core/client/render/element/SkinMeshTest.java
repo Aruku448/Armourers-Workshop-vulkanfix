@@ -2,6 +2,7 @@ package moe.plushie.armourers_workshop.core.client.render.element;
 
 import com.mojang.blaze3d.IndexType;
 import com.mojang.blaze3d.PrimitiveTopology;
+import com.mojang.blaze3d.systems.ScissorState;
 import com.mojang.blaze3d.vertex.CompactVectorArray;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -21,6 +22,7 @@ public class SkinMeshTest {
         testOrder(PrimitiveTopology.TRIANGLES, new int[]{3,4,5,0,1,2});
         testOrder(PrimitiveTopology.QUADS, new int[]{4,5,6,6,7,4,0,1,2,2,3,0});
 
+        checkScissorChanges();
         compareOrderWithMinecraft();
         checkSharedDepthBytes();
         checkIndexWidth(16_384, IndexType.SHORT);
@@ -36,15 +38,36 @@ public class SkinMeshTest {
         var outline = SkinFeatureRenderer.pipeline(RenderPipelines.OUTLINE_CULL, true);
         check(outline.getVertexFormatBinding(0) == DefaultVertexFormat.ENTITY, "outline reuses ENTITY vertices");
         check(outline.getColorTargetState().equals(RenderPipelines.OUTLINE_CULL.getColorTargetState()), "outline color target");
+        var format = outline.getVertexFormatBinding(1);
+        check(format != null && format.getStepRate() == 1, "one pose per instance");
+        check(format.getVertexSize() == SkinFeatureRenderer.Instance.SIZE, "instance stride");
+        check(Arrays.equals(format.getElements().stream().mapToInt(element -> element.offset()).toArray(),
+                new int[]{0, 16, 32, 48, 64, 76, 88, 100, 116, 132}), "instance attribute offsets");
         var stack = new PoseStack();
+        stack.last().normal().m20(0.75f);
         var data = new SkinFeatureRenderer.Instance(stack.last().copy(), 0xd00070, 0xa0006, 0xff0080ff, 0.25f, 2);
         stack.translate(1, 2, 3);
         var buffer = ByteBuffer.allocateDirect(SkinFeatureRenderer.Instance.SIZE).order(ByteOrder.nativeOrder());
         data.write(buffer);
+        check(!buffer.hasRemaining() && buffer.getFloat(88) == 0.75f, "normal columns and packed stride");
         check(buffer.getFloat(48) == 0 && buffer.getFloat(64) == 1, "copied pose and normal");
-        check(buffer.getInt(128) == 112 && buffer.getInt(132) == 208, "packed light");
-        check(buffer.getInt(136) == 6 && buffer.getInt(140) == 10, "packed overlay");
-        check(buffer.getFloat(152) == 1 && buffer.getFloat(160) == 0.25f && buffer.getFloat(164) == 2, "outline and animation");
+        check(buffer.getInt(100) == 112 && buffer.getInt(104) == 208, "packed light");
+        check(buffer.getInt(108) == 6 && buffer.getInt(112) == 10, "packed overlay");
+        check(buffer.getFloat(124) == 1 && buffer.getFloat(132) == 0.25f && buffer.getFloat(136) == 2, "outline and animation");
+    }
+
+    private static void checkScissorChanges() {
+        var off = new ScissorState();
+        var first = new ScissorState();
+        first.enable(1, 2, 3, 4);
+        var other = new ScissorState(first);
+        check(!SkinFeatureRenderer.sameClip(null, off), "first binding of a new pass");
+        check(SkinFeatureRenderer.sameClip(first, other), "copied clip");
+        other.enable(1, 2, 3, 5);
+        check(!SkinFeatureRenderer.sameClip(first, other), "clip resized");
+        check(!SkinFeatureRenderer.sameClip(first, off), "clip disabled");
+        other.disable();
+        check(SkinFeatureRenderer.sameClip(other, off), "disabled clips ignore stale dimensions");
     }
 
     private static void compareOrderWithMinecraft() {

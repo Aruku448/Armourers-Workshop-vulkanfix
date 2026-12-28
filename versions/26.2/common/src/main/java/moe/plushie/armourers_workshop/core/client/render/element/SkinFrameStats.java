@@ -7,7 +7,9 @@ class SkinFrameStats {
     static SkinFrameStats active;
 
     int requests, misses, pending, draws, vertices, passes;
-    long vertexBytes, indexBytes, uniformBytes;
+    int batches, materials, drawCalls;
+    int pipelineBinds, textureBinds, meshBinds, indexBinds, clipBinds, transformBinds;
+    long vertexBytes, indexBytes, instanceBytes;
 
     void requested(BakedSkinPart part, SkinMeshCache.Entry entry) {
         requests++;
