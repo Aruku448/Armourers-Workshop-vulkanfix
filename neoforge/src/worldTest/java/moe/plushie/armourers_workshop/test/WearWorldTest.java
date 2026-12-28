@@ -170,7 +170,8 @@ public final class WearWorldTest {
         after(1, () -> ModConfig.Client.enableFirstPersonSkinRenderer = 2);
         snapshot(12, "right");
         after(1, () -> mc.player.swing(InteractionHand.MAIN_HAND));
-        snapshot(2, "swing");
+        // Swing time starts at -1. On tick two the interpolated pose can still be at rest.
+        snapshot(3, "swing");
         after(10, () -> {
             mc.options.mainHand().set(HumanoidArm.LEFT);
             mc.options.broadcastOptions();
